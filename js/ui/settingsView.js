@@ -1,5 +1,6 @@
 // 「設定」タブ: 自動読み込み、アクセス許可の案内、厳選済みの親の目印、インストール、保存したデータ。
-import { h, section, notice } from './dom.js';
+import { h, notice } from './dom.js';
+import { panel, pageHeader, fold, warnLine, noteLine } from './panel.js';
 import { NOT_SUPPORTED_TEXT, renderRegisteredBox } from './fileUi.js';
 import { markerGuide } from './mutationView.js';
 import { DEFAULT_MARKER, normalizeText } from '../breeding.js';
@@ -7,8 +8,7 @@ import { DEFAULT_MARKER, normalizeText } from '../breeding.js';
 export function renderSettings(app) {
   const frag = document.createDocumentFragment();
   frag.append(
-    h('h1', { class: 'page-title' }, '設定'),
-    h('p', { class: 'page-lead' }, 'ファイルの自動読み込みや、厳選済みの親の目印、このブラウザに保存するデータの設定です。設定はこのブラウザの中に保存されます。'),
+    ...pageHeader('settings', '設定', h('p', null, 'ファイルの自動読み込みや、厳選済みの親の目印、このブラウザに保存するデータの設定です。設定はこのブラウザの中に保存されます。')),
   );
   // 表示する区切りだけに、上から順に番号を振る
   let no = 0;
@@ -49,14 +49,17 @@ function renderMarker(app, no) {
     },
   });
   showExample(input.value);
-  return section(
-    no,
-    '厳選済みの親の目印',
-    h(
-      'p',
-      { id: 'marker-help' },
-      'ゲーム内で名前の先頭に付ける目印です。名前がこの目印で始まる個体を、「変異ブリーディング」タブで厳選済みの親（積み上げ用のオスと、クリーンなメスの代表）として扱います。全角・半角の違いは区別しません。',
-    ),
+  return panel(
+    {
+      id: 'set-marker',
+      no,
+      title: '厳選済みの親の目印',
+      help: [
+        h('p', null, 'ゲーム内で名前の先頭に付ける目印です。名前がこの目印で始まる個体を、「変異ブリーディング」タブで厳選済みの親（積み上げ用のオスと、クリーンなメスの代表）として扱います。'),
+        h('p', null, '全角・半角の違いは区別しません。目印は、すべての生物で共通です。'),
+      ],
+    },
+    h('p', { id: 'marker-help', class: 'note-line' }, '名前がこの目印で始まる個体を、厳選済みの親として扱います'),
     h(
       'div',
       { class: 'marker-row' },
@@ -80,17 +83,20 @@ function renderMarker(app, no) {
       ),
     ),
     example,
-    h('details', { class: 'more' }, h('summary', null, '目印の付け方と、ASB への登録のしかた'), ...markerGuide(app.settings.parentMarker)),
+    fold('set-marker-guide', '目印の付け方と、ASB への登録のしかた', false, ...markerGuide(app.settings.parentMarker)),
   );
 }
 
 function renderAutoLoad(app, no) {
   if (!app.fileSupport) {
-    return section(
-      no,
-      'ファイルの自動読み込み',
-      notice('info', null, h('p', null, NOT_SUPPORTED_TEXT), h('p', null, 'このブラウザでは、今までどおりアプリを開くたびに「はじめに」タブでファイルを選んでください。')),
-      h('p', { class: 'small muted' }, 'Firefox や Safari、スマートフォンのブラウザでは、ブラウザの仕組み上この機能を使えません。'),
+    return panel(
+      {
+        id: 'set-autoload',
+        no,
+        title: 'ファイルの自動読み込み',
+        help: [h('p', null, 'Firefox や Safari、スマートフォンのブラウザでは、ブラウザの仕組み上この機能を使えません。')],
+      },
+      notice('info', null, h('p', null, NOT_SUPPORTED_TEXT), h('p', null, 'このブラウザでは、アプリを開くたびに「はじめに」タブでファイルを選んでください。')),
     );
   }
 
@@ -109,16 +115,29 @@ function renderAutoLoad(app, no) {
     h('span', { class: 'switch-label' }, '自動読み込み：', h('strong', null, on ? 'オン' : 'オフ')),
   );
 
-  return section(
-    no,
-    'ファイルの自動読み込み',
-    h(
-      'p',
-      { id: 'autoload-help' },
-      '一度選んだ ASB のファイルをこのブラウザが覚えておき、アプリを開くたびに最新の内容を読み直します。OneDrive で共有しているファイルなら、仲間が更新した内容もそのまま反映されます。',
-    ),
+  return panel(
+    {
+      id: 'set-autoload',
+      no,
+      title: 'ファイルの自動読み込み',
+      help: [
+        h('p', null, '一度選んだ ASB のファイルをこのブラウザが覚えておき、アプリを開くたびに最新の内容を読み直します。OneDrive で共有しているファイルなら、仲間が更新した内容もそのまま反映されます。'),
+        h('p', null, 'オフにすると、アプリを開くたびにファイルを選びます。登録したファイルは覚えたままなので、またオンにすればすぐ使えます。'),
+        h('p', null, '自動読み込みのしくみ：'),
+        h(
+          'ul',
+          null,
+          h('li', null, 'アプリを開いたとき：読む許可が残っていれば、登録したファイルの最新の内容を自動で読み込みます。'),
+          h('li', null, 'アプリの画面に戻ってきたとき：ファイルが更新されていれば、自動で読み直します。'),
+          h('li', null, '画面右上の「再読み込み」を押すと、いつでも今すぐ読み直せます。'),
+          h('li', null, 'このブラウザに覚えさせるのは「どのファイルか」という情報だけです。ファイルの中身を外部へ送ることはありません。'),
+          h('li', null, '求めるのは「読む」許可だけです。ファイルを書き換える許可は求めません。'),
+        ),
+        h('p', null, '「登録解除」を押すと、このブラウザはファイルのことを忘れます。ASB のファイルそのものは消えたり変わったりしません。'),
+      ],
+    },
+    h('p', { id: 'autoload-help', class: 'small muted' }, 'アプリを開くたびに、登録したファイルの最新の内容を読み直します'),
     h('div', { class: 'button-row' }, sw),
-    h('p', { class: 'small muted' }, on ? 'オフにすると、今までどおりアプリを開くたびにファイルを選びます。登録したファイルは覚えたままなので、またオンにすればすぐ使えます。' : 'オンにすると、「はじめに」タブで選んだファイルを登録し、次からは自動で読み込みます。'),
     app.registered
       ? renderRegisteredBox(app, { showForget: true })
       : h(
@@ -132,70 +151,54 @@ function renderAutoLoad(app, no) {
             h('button', { type: 'button', class: 'button', onclick: () => app.pickAndRegister() }, 'ファイルを選んで登録する'),
           ),
         ),
-    app.registered ? h('p', { class: 'small muted' }, '「登録解除」を押すと、このブラウザはファイルのことを忘れます。ASB のファイルそのものは消えたり変わったりしません。') : null,
-    h(
-      'details',
-      { class: 'more' },
-      h('summary', null, '自動読み込みのしくみ'),
-      h(
-        'ul',
-        null,
-        h('li', null, 'アプリを開いたとき：読む許可が残っていれば、登録したファイルの最新の内容を自動で読み込みます。'),
-        h('li', null, 'アプリの画面に戻ってきたとき：ファイルが更新されていれば、自動で読み直します。'),
-        h('li', null, '画面右上の「再読み込み」を押すと、いつでも今すぐ読み直せます。'),
-        h('li', null, 'このブラウザに覚えさせるのは「どのファイルか」という情報だけです。ファイルの中身を外部へ送ることはありません。'),
-        h('li', null, '求めるのは「読む」許可だけです。ファイルを書き換える許可は求めません。'),
-      ),
-    ),
   );
 }
 
 function renderPermissionGuide(app, no) {
   if (!app.fileSupport) return null;
-  return section(
-    no,
-    'アクセス許可について',
-    h('p', null, 'ブラウザは、安全のため「このページがパソコンのファイルを読んでよいか」を確認します。次のように選ぶと、毎回の手間がなくなります。'),
-    h(
-      'ol',
-      { class: 'howto-steps' },
-      h('li', null, '初めてファイルを選んだときは、確認なしでそのまま読み込めます。'),
-      h(
-        'li',
-        null,
-        '次にアプリを開いたとき、画面の上に「クリックして読み込む」ボタンが出ることがあります。押すと、Chrome がファイルを読む許可を求めてきます。',
-      ),
-      h('li', null, 'そのとき、', h('strong', null, '「毎回のアクセスで許可する」'), 'を選んでください。次からは、アプリを開くだけで自動で読み込みます。'),
-    ),
-    notice(
-      'info',
-      '覚えておくと安心なこと',
-      h(
-        'ul',
-        null,
-        h('li', null, '「今回のみ許可」を選ぶと、ブラウザを閉じるたびに「クリックして読み込む」が出ます。'),
-        h('li', null, 'ブラウザの判断で許可が切れることがあります（しばらく使わなかった、閲覧データを消した など）。そのときも、エラーにはならず「クリックして読み込む」ボタンが出るので、押せば読み込めます。'),
-        h('li', null, 'Edge でも同じような確認が出ます。「毎回許可する」にあたるものを選んでください。'),
-        h('li', null, '「許可しない」を選んでしまったときは、もう一度「クリックして読み込む」を押すか、「別のファイルに変える」から選び直してください。'),
-      ),
-    ),
+  return panel(
+    {
+      id: 'set-permission',
+      no,
+      title: 'アクセス許可について',
+      help: [
+        h('p', null, 'ブラウザは、安全のため「このページがパソコンのファイルを読んでよいか」を確認します。'),
+        h(
+          'ol',
+          null,
+          h('li', null, '初めてファイルを選んだときは、確認なしでそのまま読み込めます。'),
+          h('li', null, '次にアプリを開いたとき、画面の上に「クリックして読み込む」ボタンが出ることがあります。押すと、Chrome がファイルを読む許可を求めてきます。'),
+          h('li', null, 'そのとき、', h('strong', null, '「毎回のアクセスで許可する」'), 'を選びます。次からは、アプリを開くだけで自動で読み込みます。'),
+        ),
+        h('p', null, '覚えておくと安心なこと：'),
+        h(
+          'ul',
+          null,
+          h('li', null, '「今回のみ許可」を選ぶと、ブラウザを閉じるたびに「クリックして読み込む」が出ます。'),
+          h('li', null, 'ブラウザの判断で許可が切れることがあります（しばらく使わなかった、閲覧データを消した など）。そのときもエラーにはならず、「クリックして読み込む」ボタンが出るので、押せば読み込めます。'),
+          h('li', null, 'Edge でも同じような確認が出ます。「毎回許可する」にあたるものを選んでください。'),
+          h('li', null, '「許可しない」を選んでしまったときは、もう一度「クリックして読み込む」を押すか、「別のファイルに変える」から選び直します。'),
+        ),
+      ],
+    },
+    h('p', null, '確認が出たら、', h('strong', null, '「毎回のアクセスで許可する」'), 'を選んでください。'),
   );
 }
 
 function renderInstall(app, no) {
   const installed = app.isInstalled();
-  const children = [
-    h('p', null, 'このアプリをパソコンにインストールすると、デスクトップやスタートメニューから、ふつうのアプリのように開けます。インストールして使うと、ファイルの読み込み許可も残りやすくなります。'),
-  ];
+  const help = [h('p', null, 'このアプリをパソコンにインストールすると、デスクトップやスタートメニューから、ふつうのアプリのように開けます。インストールして使うと、ファイルの読み込み許可も残りやすくなります。')];
+  const children = [];
   if (installed) {
     children.push(notice('ok', null, h('p', null, 'いまはインストールしたアプリで開いています。')));
   } else if (app.installPrompt) {
     children.push(
       h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'button', onclick: () => app.promptInstall() }, 'このアプリをインストールする')),
-      h('p', { class: 'small muted' }, '押すとブラウザの確認が出るので、「インストール」を押してください。'),
+      noteLine('押すとブラウザの確認が出るので、「インストール」を押します'),
     );
   } else {
-    children.push(
+    children.push(h('p', null, 'ブラウザのメニューからインストールできます。手順は「？」を押すと出ます。'));
+    help.push(
       h('p', null, 'インストールのしかた：'),
       h(
         'ul',
@@ -206,22 +209,25 @@ function renderInstall(app, no) {
       h('p', { class: 'small muted' }, 'ブラウザのバージョンによって、表示の言葉や場所が少し違うことがあります。すでにインストール済みの場合は、マークが表示されません。'),
     );
   }
-  return section(no, 'アプリとしてインストール', ...children);
+  return panel({ id: 'set-install', no, title: 'アプリとしてインストール', help }, ...children);
 }
 
 // 確認のダイアログを出さずに、2回押しで消す (誤操作防止)
 let clearArmedUntil = 0;
 
 function renderData(app, no) {
-  return section(
-    no,
-    '保存したデータ',
-    h(
-      'ul',
-      null,
-      h('li', null, '目標の設定・補正・親の目印・メスの頭数・次に開いたときのための読み込み結果・登録したファイルの情報は、このブラウザの中にだけ保存します。インターネット上のどこにも送信しません。'),
-      h('li', null, 'ASB のファイルを書き換えることはありません。'),
-    ),
+  return panel(
+    {
+      id: 'set-data',
+      no,
+      title: '保存したデータ',
+      help: [
+        h('p', null, '目標の設定・補正・親の目印・メスの頭数・次に開いたときのための読み込み結果・登録したファイルの情報・画面の開閉の状態・前回開いていたタブは、このブラウザの中にだけ保存します。インターネット上のどこにも送信しません。'),
+        h('p', null, 'ASB のファイルを書き換えることはありません。'),
+        h('p', null, '読み込んだ内容を保存しておくと、自動読み込みで許可が切れているときも、前回の内容を表示できます。'),
+        h('p', null, '「すべて消す」は、誤って押しても消えないように、5秒以内に2回押したときだけ消します。'),
+      ],
+    },
     h(
       'div',
       { class: 'button-row' },
@@ -236,7 +242,6 @@ function renderData(app, no) {
         '読み込んだ内容をこのブラウザに保存して、次回も使う',
       ),
     ),
-    h('p', { class: 'small muted' }, '自動読み込みで許可が切れているときも、保存しておいた前回の内容を表示できます。'),
     h(
       'div',
       { class: 'button-row mt' },
@@ -259,6 +264,6 @@ function renderData(app, no) {
         'このブラウザに保存したデータをすべて消す',
       ),
     ),
-    h('p', { class: 'small muted' }, '消すと、目標の設定・補正・親の目印の設定・メスの頭数・登録したファイルの情報もなくなります。'),
+    warnLine('消すと、目標・補正・目印・メスの頭数・登録したファイルの情報もなくなります'),
   );
 }

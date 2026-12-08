@@ -2,7 +2,7 @@
 import { h, section } from './dom.js';
 import { SPECIES_LIST } from '../species/index.js';
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 export function renderAbout() {
   const frag = document.createDocumentFragment();

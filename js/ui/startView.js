@@ -1,5 +1,6 @@
 // 「はじめに」タブ: アプリの説明、ファイルの読み込み、ファイルの探し方。
-import { h, section, notice } from './dom.js';
+import { h, notice } from './dom.js';
+import { panel, pageHeader, fold, noteLine } from './panel.js';
 import * as fileAccess from '../fileAccess.js';
 import { NOT_SUPPORTED_TEXT, permissionHint, renderRegisteredBox } from './fileUi.js';
 import { blueprintDisplayName, SPECIES_LIST } from '../species/index.js';
@@ -8,11 +9,12 @@ export function renderStart(app) {
   const frag = document.createDocumentFragment();
 
   frag.append(
-    h('h1', { class: 'page-title' }, 'ARK ヌマート ブリーディングへようこそ'),
-    h(
-      'p',
-      { class: 'page-lead' },
-      'ARK: Survival Ascended（ASA）のブリーディングを手伝うツールです。ARK Smart Breeding（ASB）に登録した生物の情報を読み込んで、「次に何をすればいいか」を案内します。',
+    ...pageHeader(
+      'start',
+      'ARK ヌマート ブリーディングへようこそ',
+      h('p', null, 'ARK: Survival Ascended（ASA）のブリーディングを手伝うツールです。ARK Smart Breeding（ASB）に登録した生物の情報を読み込んで、「次に何をすればいいか」を案内します。'),
+      h('p', null, '各見出しの「？」を押すと説明が開きます。「▶」の付いた見出しは、押すと開閉できます（開閉の状態はこのブラウザに保存されます）。'),
+      h('p', null, '2回目からは、前回開いていたタブが表示されます。'),
     ),
   );
 
@@ -21,24 +23,24 @@ export function renderStart(app) {
     frag.append(notice(m.kind, null, h('p', null, m.text), m.extra ? h('p', null, m.extra) : null));
   }
 
-  // できること
+  // 使い方の流れ
   frag.append(
-    h(
-      'div',
-      { class: 'grid-2', style: { marginBottom: '20px' } },
+    panel(
+      {
+        id: 'start-flow',
+        title: '使い方の流れ',
+        help: [
+          h('p', null, h('strong', null, '変異ブリーディング：'), '名前に目印（初期値「親_」）を付けて ASB に登録した厳選済みの親から、選んだステータスの変異の進み具合・変異が出る確率・次にやることを表示し、127回（変異レベル254）までの道のりを案内します。オーバーフロー（OF）にも対応しています。'),
+          h('p', null, h('strong', null, 'カラー厳選：'), '手持ちの生物が持っている色から目標の配色を選ぶと、画像で配色を確かめられ、交配の順番を案内します。変異を積み上げた完成個体に色を付けるまでの道のり（色の土台作り → 仕上げの交配）も計算します。'),
+        ],
+      },
       h(
-        'div',
-        { class: 'card feature-card' },
-        h('h3', null, '変異ブリーディング'),
-        h('p', null, '名前に目印（初期値「親_」）を付けて ASB に登録した厳選済みの親から、選んだステータスの個体値・変異の進み具合・変異が出る確率を表示し、127回（変異レベル254）までの道のりを案内します。オーバーフロー（OF）にも対応しています。'),
-        app.lib ? h('a', { class: 'button', href: '#mutation' }, '変異ブリーディングへ') : null,
-      ),
-      h(
-        'div',
-        { class: 'card feature-card' },
-        h('h3', null, 'カラー厳選'),
-        h('p', null, '手持ちの生物が持っている色から目標の配色を選ぶと、画像で配色を確かめられます。変異を積み上げた完成個体に色を付けるまでの道のり（色の土台作り → 仕上げの交配）も計算します。'),
-        app.lib ? h('a', { class: 'button', href: '#color' }, 'カラー厳選へ') : null,
+        'ol',
+        { class: 'flow-steps' },
+        h('li', null, '下の枠で ASB のファイルを読み込む'),
+        h('li', null, '画面上部の「生物」で生物を選ぶ'),
+        h('li', null, h('a', { href: '#mutation' }, '変異ブリーディング'), '：親の名前に「親_」→ ステータスを選ぶ → メスの頭数を入れる'),
+        h('li', null, h('a', { href: '#color' }, 'カラー厳選'), '：目標の色を選ぶ → ロードマップどおりに交配'),
       ),
     ),
   );
@@ -51,30 +53,28 @@ export function renderStart(app) {
 
   // ファイルの探し方
   frag.append(
-    section(
-      app.lib ? null : 2,
-      'ASB のファイルの探し方',
-      h('p', null, 'ASB は、登録した生物の情報を「ライブラリファイル」（拡張子 ', h('strong', null, '.asb'), '）に保存しています。次の手順で見つけられます。'),
+    panel(
+      { id: 'start-howto', title: 'ASB のファイルの探し方', fold: true, defaultOpen: true },
       h(
         'ol',
         { class: 'howto-steps' },
-        h('li', null, 'パソコンで ASB（ARK Smart Breeding）を開きます。画面のいちばん上（タイトル部分）に、今開いているファイルの名前が表示されています。'),
-        h('li', null, '左上のメニュー ', h('span', { class: 'kbd' }, 'ファイル'), '（英語表示では ', h('span', { class: 'kbd' }, 'File'), '）を押し、', h('span', { class: 'kbd' }, 'Open folder of current file…'), ' を押します。'),
-        h('li', null, 'ファイルが保存されているフォルダが開きます。タイトルに表示されていたのと同じ名前の ', h('strong', null, '.asb'), ' ファイルが、読み込むファイルです。'),
-        h('li', null, 'そのファイルを、上の「ファイルを選ぶ」の枠にドラッグ＆ドロップするか、枠を押して選んでください。'),
-        h('li', null, 'OneDrive で仲間とファイルを共有している場合は、エクスプローラーの「OneDrive」フォルダの中にある .asb ファイルを選んでください。'),
+        h('li', null, 'パソコンで ASB を開きます。画面のいちばん上（タイトル部分）に、今開いているファイルの名前が出ています。'),
+        h('li', null, '左上のメニュー ', h('span', { class: 'kbd' }, 'ファイル'), '（英語表示では ', h('span', { class: 'kbd' }, 'File'), '）→ ', h('span', { class: 'kbd' }, 'Open folder of current file…'), ' を押します。'),
+        h('li', null, '開いたフォルダの中の、タイトルと同じ名前の ', h('strong', null, '.asb'), ' ファイルが、読み込むファイルです。'),
+        h('li', null, 'そのファイルを、上の枠にドラッグ＆ドロップするか、枠を押して選びます。'),
+        h('li', null, 'OneDrive で仲間と共有している場合は、エクスプローラーの「OneDrive」フォルダの中の .asb ファイルを選びます。'),
       ),
-      h(
-        'details',
-        { class: 'more' },
-        h('summary', null, 'うまく見つからないときは'),
+      fold(
+        'start-howto-more',
+        'うまく見つからないときは',
+        false,
         h(
           'ul',
           null,
           h('li', null, '名前に「backup」や日付が付いたファイルは、ASB が自動で作った古い控えです。最新のものを選んでください。'),
-          h('li', null, '拡張子（.asb）が表示されない場合は、エクスプローラーの「表示」から「ファイル名拡張子」をオンにすると見えるようになります。'),
-          h('li', null, 'ASB で生物を追加・変更したら、ASB で保存（', h('span', { class: 'kbd' }, 'Ctrl'), '＋', h('span', { class: 'kbd' }, 'S'), '）してください。自動読み込みがオンなら、このアプリの画面に戻ったときに自動で読み直します。すぐ反映したいときは、画面右上の「再読み込み」を押してください。'),
-          h('li', null, 'OneDrive の「空き容量を増やす」でファイルがクラウドだけにあると、読み込みに時間がかかることがあります。エクスプローラーでファイルを右クリックし、「このデバイス上に常に保持する」を選んでおくと確実です。'),
+          h('li', null, '拡張子（.asb）が見えないときは、エクスプローラーの「表示」から「ファイル名拡張子」をオンにします。'),
+          h('li', null, 'ASB で生物を追加・変更したら、ASB で保存（', h('span', { class: 'kbd' }, 'Ctrl'), '＋', h('span', { class: 'kbd' }, 'S'), '）します。自動読み込みがオンなら、このアプリの画面に戻ったときに自動で読み直します。すぐ反映したいときは、画面右上の「再読み込み」を押します。'),
+          h('li', null, 'OneDrive の「空き容量を増やす」でファイルがクラウドだけにあると、読み込みに時間がかかることがあります。ファイルを右クリックして「このデバイス上に常に保持する」を選んでおくと確実です。'),
           h('li', null, 'スマートフォンでも、ファイルを端末に保存しておけば読み込めます。'),
         ),
       ),
@@ -83,15 +83,14 @@ export function renderStart(app) {
 
   // 安心のための説明 (保存したデータの設定は「設定」タブ)
   frag.append(
-    section(
-      null,
-      'データの扱いについて',
+    panel(
+      { id: 'start-data', title: 'データの扱いについて', fold: true, defaultOpen: false },
       h(
         'ul',
         null,
         h('li', null, '読み込んだファイルは、お使いのブラウザの中だけで読み取ります。インターネット上のどこにも送信しません。'),
         h('li', null, 'ASB のファイルを書き換えることはありません（読み込むだけです）。自動読み込みでも、求めるのは「読む」許可だけです。'),
-        h('li', null, '目標の設定や、次に開いたときのための読み込み結果、自動読み込みのために登録したファイルの情報（どのファイルか）は、このブラウザの中にだけ保存します。'),
+        h('li', null, '目標の設定や読み込み結果、自動読み込みのために登録したファイルの情報（どのファイルか）は、このブラウザの中にだけ保存します。'),
       ),
       h('p', null, '保存の設定や、保存したデータを消すボタンは ', h('a', { href: '#settings' }, '「設定」タブ'), ' にあります。'),
     ),
@@ -152,27 +151,33 @@ function renderLoader(app) {
   });
 
   let autoNote;
+  const help = [];
   if (!app.fileSupport) {
     autoNote = notice('info', null, h('p', null, `${NOT_SUPPORTED_TEXT}このブラウザでは、アプリを開くたびにファイルを選んでください。`));
   } else if (!app.settings.autoLoad) {
-    autoNote = h('p', { class: 'small muted' }, '自動読み込みはオフです。アプリを開くたびにファイルを選んでください（', h('a', { href: '#settings' }, '「設定」タブ'), 'でオンにできます）。');
+    autoNote = noteLine('自動読み込み：オフ（', h('a', { href: '#settings' }, '「設定」タブ'), 'でオンにできます）');
+    help.push(h('p', null, '自動読み込みがオフのときは、アプリを開くたびにファイルを選びます。'));
   } else {
-    autoNote = h(
-      'div',
-      { class: 'small' },
-      h('p', null, '自動読み込みがオンです。選んだファイルはこのブラウザに登録され、次からはアプリを開くだけで最新の内容を自動で読み込みます（', h('a', { href: '#settings' }, '「設定」タブ'), 'でオフにできます）。'),
+    autoNote = noteLine('自動読み込み：オン（次からは、アプリを開くだけで最新の内容を読み込みます）');
+    help.push(
+      h('p', null, '選んだファイルはこのブラウザに登録され、次からはアプリを開くだけで、ASB で保存した最新の内容を自動で読み込みます。「設定」タブでオフにできます。'),
       permissionHint(),
     );
   }
 
   const hasRegistered = auto && app.registered;
-  return section(
-    app.lib ? null : 1,
-    hasRegistered ? 'ASB のファイル' : app.lib ? '別のファイルを読み込む' : 'ASB のファイルを読み込む',
+  return panel(
+    {
+      id: 'start-loader',
+      no: app.lib ? null : 1,
+      title: hasRegistered ? 'ASB のファイル' : app.lib ? '別のファイルを読み込む' : 'ASB のファイルを読み込む',
+      help,
+    },
     hasRegistered ? renderRegisteredBox(app) : null,
     input,
     zone,
     autoNote,
+    noteLine('ファイルは読むだけで、外部には送りません'),
     h(
       'div',
       { class: 'button-row mt' },
@@ -221,7 +226,6 @@ function renderSummary(app) {
       h('dt', null, 'そのほかの生物'),
       h('dd', null, others ? `${others}体（このアプリではまだ扱えません）` : 'なし'),
     ),
-    h('p', { class: 'small muted' }, '生物は、画面上部の「生物」の行のボタンで切り替えられます。生物ごとに分けて表示・計算し、別の生物の個体は混ぜません。'),
   );
 
   if (others) {
@@ -234,14 +238,13 @@ function renderSummary(app) {
       h(
         'p',
         { class: 'muted small' },
-        `そのほかの生物の例：${names}。今は ${SPECIES_LIST.map((x) => x.nameJa).join('・')} に対応しています（TEK 種と通常種、通常種と R 種などは、掛け合わせできない別の種類として扱います）。`,
+        `そのほかの生物の例：${names}`,
       ),
     );
   }
 
   if (creatures.length) {
     children.push(
-      h('p', { class: 'mt' }, `次は、使いたい機能を選んでください（いまは ${sp.nameJa} を表示しています）。`),
       h(
         'div',
         { class: 'button-row' },
@@ -270,7 +273,17 @@ function renderSummary(app) {
     );
   }
 
-  return section(null, '読み込んだ内容', ...children);
+  return panel(
+    {
+      id: 'start-summary',
+      title: '読み込んだ内容',
+      help: [
+        h('p', null, '生物は、画面上部の「生物」の行のボタンで切り替えます。生物ごとに分けて表示・計算し、別の生物の個体は混ぜません。'),
+        h('p', null, `今は ${SPECIES_LIST.map((x) => x.nameJa).join('・')} に対応しています。TEK 種と通常種、通常種と R 種などは、掛け合わせできない別の種類として扱います。`),
+      ],
+    },
+    ...children,
+  );
 }
 
 export { blueprintDisplayName };

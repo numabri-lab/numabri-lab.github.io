@@ -43,6 +43,8 @@ export const DEFAULT_SETTINGS = {
   species: {},
   // 個体ごとの補正 (guid → { levelsMutated: {ステータス番号: レベル}, mutMat, mutPat, colors: {部位: 色ID} })
   overrides: {},
+  // 画面の状態: 折りたたみの開閉 (区切りの名前 → 開いているか) と、前回開いていたタブ
+  ui: { open: {}, lastTab: null },
 };
 
 /** 生物ごとの設定を、足りない項目を補って作る */
@@ -94,6 +96,7 @@ export function loadSettings() {
     ...rest,
     species,
     overrides: { ...(s.overrides ?? {}) },
+    ui: { ...DEFAULT_SETTINGS.ui, ...(s.ui ?? {}), open: { ...(s.ui?.open ?? {}) } },
   };
 }
 

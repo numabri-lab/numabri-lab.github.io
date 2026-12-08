@@ -12,6 +12,7 @@ import { renderGlossary } from './ui/glossaryView.js';
 import { renderSettings } from './ui/settingsView.js';
 import { renderAbout } from './ui/aboutView.js';
 import { openOverrideDialog } from './ui/overrideDialog.js';
+import { configurePanels } from './ui/panel.js';
 import { renderFileBanner, formatDateTime } from './ui/fileUi.js';
 
 const TABS = {
@@ -339,6 +340,8 @@ const app = {
     this.fileError = null;
     this.lib = null;
     this.settings = storage.loadSettings();
+    // 消した直後に、今のタブを保存し直さないようにする
+    this.settings.ui.lastTab = this.currentTab();
     this.toast('このブラウザに保存していたデータをすべて消しました。ASB のファイルはそのままです。');
     this.render();
   },
@@ -404,6 +407,12 @@ const app = {
 
   render(keepScroll = true) {
     const tab = this.currentTab();
+    // 次に開いたとき、このタブから表示する
+    if (this.settings.ui?.lastTab !== tab) {
+      this.updateSettings((s) => {
+        s.ui.lastTab = tab;
+      });
+    }
     for (const a of document.querySelectorAll('.tabs a')) {
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -533,6 +542,12 @@ function renderLibraryStatus(app) {
 
 // 起動
 async function start() {
+  configurePanels(app);
+  // 2回目以降は、前回開いていたタブで開く (アドレスにタブの指定があれば、そちらを優先)
+  const last = app.settings.ui?.lastTab;
+  if (!location.hash && last && last !== 'start' && TABS[last]) {
+    history.replaceState(null, '', `#${last}`);
+  }
   const saved = app.settings.remember ? storage.loadLibrary() : null;
   if (saved && Array.isArray(saved.creatures)) {
     app.lib = saved;
