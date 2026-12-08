@@ -2,10 +2,12 @@
 import { h, section, notice, swatch, sexLabel, badge, creatureName, clear, append } from './dom.js';
 import { getColor } from '../colors.js';
 import { isBreedable } from '../asb.js';
-import { planColors, ownedColorsByRegion } from '../colorPlan.js';
+import { planColors, ownedColorsByRegion, planFinishing, KEEP_STAT_CHANCE } from '../colorPlan.js';
 import { drawColoredCreature } from '../colorize.js';
-import { averageTries, triesFor, pct, round1 } from '../mutation.js';
+import { averageTries, triesFor, pct, round1, mutatedLevel, wildLevel, mutationsFromLevel, counterTotal } from '../mutation.js';
 import { formatInt } from '../int32.js';
+import { statName } from '../stats.js';
+import { hasMarker } from '../breeding.js';
 
 export function renderColor(app) {
   const frag = document.createDocumentFragment();
@@ -52,10 +54,12 @@ export function renderColor(app) {
     target[r] = id != null && owned[r].has(id) ? id : null;
   }
   const finalSex = app.settings.color.finalSex ?? 'any';
+  const subject = currentSubject(app, all);
 
   frag.append(renderOwnedList(app, all, sp));
-  frag.append(renderTargetPicker(app, sp, owned, target, finalSex));
-  frag.append(renderRoadmap(app, all, sp, regions, target, finalSex));
+  frag.append(renderSubjectPicker(app, all, sp, subject));
+  frag.append(renderTargetPicker(app, sp, owned, target, finalSex, subject));
+  frag.append(renderRoadmapArea(app, all, sp, regions, target, finalSex, subject));
   frag.append(
     h(
       'p',
@@ -198,7 +202,7 @@ function renderOwnedList(app, all, sp) {
   );
 }
 
-function renderTargetPicker(app, sp, owned, target, finalSex) {
+function renderTargetPicker(app, sp, owned, target, finalSex, subject) {
   const previewCanvas = h('canvas', { width: 256, height: 256, role: 'img', 'aria-label': '目標の配色のプレビュー' });
   const previewColors = h('div', { class: 'preview-colors' });
 
@@ -223,7 +227,8 @@ function renderTargetPicker(app, sp, owned, target, finalSex) {
     updatePreview();
     const rm = document.getElementById('color-roadmap');
     if (rm) {
-      const fresh = renderRoadmap(app, app.creatures().filter((c) => !c.placeholder), sp, sp.colorRegions.map((r) => r.index), target, app.settings.color.finalSex ?? 'any');
+      const all = app.creatures().filter((c) => !c.placeholder);
+      const fresh = renderRoadmapArea(app, all, sp, sp.colorRegions.map((r) => r.index), target, app.settings.color.finalSex ?? 'any', currentSubject(app, all));
       rm.replaceWith(fresh);
     }
   };
@@ -259,7 +264,9 @@ function renderTargetPicker(app, sp, owned, target, finalSex) {
     );
   });
 
-  const sexPicker = h(
+  const sexPicker = subject
+    ? finishSexPicker(app, subject)
+    : h(
     'div',
     { class: 'region-picker' },
     h('h3', null, '欲しい個体の性別'),
@@ -294,9 +301,10 @@ function renderTargetPicker(app, sp, owned, target, finalSex) {
   setTimeout(updatePreview, 0);
 
   return section(
-    2,
+    3,
     '目標の配色を選ぶ',
     h('p', { class: 'section-help' }, '部位ごとに、手持ちの個体がその部位に実際に持っている色だけを選べます（交配できない個体の色は出ません）。こだわらない部位は「指定なし」のままにしてください。'),
+    h('p', { class: 'small muted' }, '色の候補は、ASB に登録されている個体が持っている色だけです。ASB に登録していない個体の色は、ここには出てきません。'),
     h(
       'div',
       { class: 'preview-layout' },
@@ -339,7 +347,7 @@ function parentView(p) {
 function renderRoadmap(app, all, sp, regions, target, finalSex) {
   const plan = planColors({ creatures: all, regions, target, finalSex });
   const wrap = (...children) => {
-    const s = section(3, '目標の配色を作るロードマップ', ...children);
+    const s = section(4, '目標の配色を作るロードマップ', ...children);
     s.id = 'color-roadmap';
     return s;
   };
@@ -362,13 +370,24 @@ function renderRoadmap(app, all, sp, regions, target, finalSex) {
     return wrap(notice('warn', null, h('p', null, msg)));
   }
 
+  const steps = planStepsView(plan);
+
+  return wrap(
+    h('p', { class: 'section-help' }, `手持ちの個体どうしの交配だけで組み立てています（色の変異は使いません）。部位ごとに父か母の色を半々の確率で受け継ぎ、両親が同じ色なら確定します。全部で ${plan.steps.length}ステップ、卵の合計の目安は 約${round1(plan.totalExpectedEggs)}個です。`),
+    steps,
+    h('p', { class: 'small muted' }, '「ステップNの子」は、そのステップで狙いどおりに生まれた子のことです。育ってから次のステップで使います。'),
+  );
+}
+
+/** 交配のステップ (planColors の結果) を画面の部品にする */
+function planStepsView(plan, { finalLabel = '目標の個体ができます' } = {}) {
   const sexText = (s) => (s === 'male' ? 'オスの子' : s === 'female' ? 'メスの子' : '子（オス・メスどちらでも）');
-  const steps = plan.steps.map((st) => {
+  return plan.steps.map((st) => {
     const avg = averageTries(st.pTotal);
     return h(
       'div',
       { class: `roadmap-step${st.isFinal ? ' final' : ''}` },
-      h('h3', null, h('span', { class: 'step-no' }, String(st.no)), st.isFinal ? '最後のステップ' : `ステップ${st.no}`, st.isFinal ? badge('目標の個体ができます', 'pending') : null),
+      h('h3', null, h('span', { class: 'step-no' }, String(st.no)), st.isFinal ? '最後のステップ' : `ステップ${st.no}`, st.isFinal ? badge(finalLabel, 'pending') : null),
       h('div', { class: 'pair' }, parentView(st.father), h('span', { class: 'times', 'aria-label': 'かける' }, '×'), parentView(st.mother)),
       h('p', null, '狙い：', h('strong', null, sexText(st.childSex)), ' で、次の色がそろったもの'),
       h(
@@ -397,10 +416,323 @@ function renderRoadmap(app, all, sp, regions, target, finalSex) {
       ),
     );
   });
+}
 
-  return wrap(
-    h('p', { class: 'section-help' }, `手持ちの個体どうしの交配だけで組み立てています（色の変異は使いません）。部位ごとに父か母の色を半々の確率で受け継ぎ、両親が同じ色なら確定します。全部で ${plan.steps.length}ステップ、卵の合計の目安は 約${round1(plan.totalExpectedEggs)}個です。`),
-    steps,
-    h('p', { class: 'small muted' }, '「ステップNの子」は、そのステップで狙いどおりに生まれた子のことです。育ってから次のステップで使います。'),
+// ---------- 色を付けたい個体 (完成個体) ----------
+
+const byNameCmp = (a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true });
+const sexName = (sex) => (sex === 'male' ? 'オス' : sex === 'female' ? 'メス' : '性別不明');
+
+function currentSubject(app, all) {
+  const g = app.settings.color.subjectGuid;
+  if (!g) return null;
+  return all.find((c) => c.guid === g && isBreedable(c)) ?? null;
+}
+
+/** 守りたいステータス (保存がなければ、変異が入っているステータス) */
+function protectedStatsFor(app, subject, sp) {
+  const saved = app.settings.color.protect?.[subject.guid];
+  if (Array.isArray(saved)) return sp.mutableStats.filter((s) => saved.includes(s));
+  return sp.mutableStats.filter((s) => mutatedLevel(subject, s) > 0);
+}
+
+function refreshRoadmap(app, sp) {
+  const rm = document.getElementById('color-roadmap');
+  if (!rm) return;
+  const all = app.creatures().filter((c) => !c.placeholder);
+  const regions = sp.colorRegions.map((r) => r.index);
+  const owned = ownedColorsByRegion(all, regions);
+  const target = {};
+  for (const r of regions) {
+    const id = app.settings.color.target[r];
+    target[r] = id != null && owned[r].has(id) ? id : null;
+  }
+  rm.replaceWith(renderRoadmapArea(app, all, sp, regions, target, app.settings.color.finalSex ?? 'any', currentSubject(app, all)));
+}
+
+function renderSubjectPicker(app, all, sp, subject) {
+  const marker = app.settings.parentMarker;
+  const breedable = all.filter(isBreedable).sort(byNameCmp);
+  const marked = breedable.filter((c) => hasMarker(c.name, marker));
+  const rest = breedable.filter((c) => !marked.includes(c));
+  const opt = (c) => h('option', { value: c.guid, selected: subject?.guid === c.guid }, `${creatureName(c)}（${sexName(c.sex)}）`);
+  const select = h(
+    'select',
+    {
+      id: 'subject-select',
+      onchange: (e) => {
+        app.updateSettings((s) => {
+          s.color.subjectGuid = e.target.value || null;
+        });
+        app.render();
+      },
+    },
+    h('option', { value: '', selected: !subject }, '選ばない（手持ちの個体から、目標の配色だけを作る）'),
+    marked.length ? h('optgroup', { label: `目印「${marker}」の付いた親` }, marked.map(opt)) : null,
+    rest.length ? h('optgroup', { label: marked.length ? 'そのほかの個体' : '個体' }, rest.map(opt)) : null,
   );
+
+  const children = [
+    h('p', { class: 'section-help' }, '変異を積み上げた個体など、ステータスはそのままで色だけを変えたい「完成個体」を選びます。選ぶと、その個体に目標の色を付けるまでの道のり（色の土台作り → 仕上げの交配）を案内します。目印の付いた親が先に並びます。'),
+    h('div', { class: 'subject-row' }, h('label', { for: 'subject-select' }, '色を付けたい個体'), select),
+  ];
+
+  if (subject) {
+    const cv = h('canvas', { width: 256, height: 256, role: 'img', 'aria-label': `${creatureName(subject)} の配色イメージ` });
+    if (Array.isArray(subject.colors)) drawWhenVisible(cv, sp, regionHexMap(sp, subject.colors));
+    const total = counterTotal(subject);
+    children.push(
+      h(
+        'div',
+        { class: 'creature-card subject-card' },
+        cv,
+        h(
+          'div',
+          null,
+          h('div', { class: 'cc-name' }, creatureName(subject)),
+          h('div', { class: 'small' }, sexLabel(subject.sex), ` ・カウンター合計 ${formatInt(total)}${total < 0 ? '（OF済み）' : ''}`),
+          Array.isArray(subject.colors) ? h('div', { class: 'cc-colors' }, sp.colorRegions.map((r) => colorLine(r.index, subject.colors[r.index]))) : null,
+        ),
+      ),
+    );
+
+    const prot = protectedStatsFor(app, subject, sp);
+    children.push(
+      h(
+        'fieldset',
+        { class: 'protect-box' },
+        h('legend', null, '守りたいステータス（完成個体の値を受け継がせたいもの）'),
+        h(
+          'div',
+          { class: 'chips' },
+          sp.mutableStats.map((st) =>
+            h(
+              'label',
+              { class: 'checkbox protect-item' },
+              h('input', {
+                type: 'checkbox',
+                checked: prot.includes(st),
+                onchange: (e) => {
+                  const now = protectedStatsFor(app, subject, sp).filter((x) => x !== st);
+                  if (e.target.checked) now.push(st);
+                  app.updateSettings((s) => {
+                    s.color.protect[subject.guid] = sp.mutableStats.filter((x) => now.includes(x));
+                  });
+                  refreshRoadmap(app, sp);
+                },
+              }),
+              `${statName(st)}（野生 ${wildLevel(subject, st)}・変異 ${mutationsFromLevel(mutatedLevel(subject, st))}回）`,
+            ),
+          ),
+        ),
+        h('p', { class: 'small muted' }, 'はじめは、変異が入っているステータスに印を付けています。印の数が多いほど、仕上げの交配で全部を受け継ぐ確率が下がります（1つにつき55%）。'),
+      ),
+    );
+  }
+  return section(2, '色を付けたい個体を選ぶ', ...children);
+}
+
+function finishSexPicker(app, subject) {
+  const v = app.settings.color.subjectSex ?? 'same';
+  return h(
+    'div',
+    { class: 'region-picker' },
+    h('h3', null, '完成個体の性別'),
+    h(
+      'div',
+      { class: 'chips', role: 'radiogroup', 'aria-label': '完成個体の性別' },
+      [
+        ['same', `${sexName(subject.sex)}（色を付けたい個体と同じ）`],
+        ['any', 'どちらでもよい'],
+      ].map(([val, label]) =>
+        h(
+          'label',
+          { class: 'chip' },
+          h('input', {
+            type: 'radio',
+            name: 'subject-sex',
+            checked: v === val,
+            onchange: () => {
+              app.updateSettings((s) => {
+                s.color.subjectSex = val;
+              });
+              app.render();
+            },
+          }),
+          label,
+        ),
+      ),
+    ),
+  );
+}
+
+function renderRoadmapArea(app, all, sp, regions, target, finalSex, subject) {
+  return subject ? renderFinishing(app, all, sp, regions, target, subject) : renderRoadmap(app, all, sp, regions, target, finalSex);
+}
+
+const IMPOSSIBLE_TEXT = {
+  'missing-color': '選んだ色を持つ、交配できる個体がいません。',
+  'no-male': '交配できるオスがいないため、組み立てられません。',
+  'no-female': '交配できるメスがいないため、組み立てられません。',
+  unreachable: '手持ちの個体だけでは、この配色にたどり着く方法が見つかりませんでした。',
+  'subject-sex': '色を付けたい個体の性別が分からないため、組み立てられません。',
+};
+
+function colorName(id) {
+  const c = getColor(id);
+  return `${c.id} ${c.name}`;
+}
+
+function keepText(s2) {
+  if (!s2.keep.length) return '守りたいステータスなし（100%）';
+  const sure = s2.keep.filter((x) => x.certain).map((x) => statName(x.stat));
+  const half = s2.keep.filter((x) => !x.certain).map((x) => statName(x.stat));
+  const parts = [];
+  if (half.length) parts.push(`${pct(KEEP_STAT_CHANCE, 0)} の${half.length}乗：${half.join('・')}`);
+  if (sure.length) parts.push(`${sure.join('・')}は土台も同じ値以上なので確定`);
+  return `${pct(s2.pKeep, 1)}（${parts.join('。')}）`;
+}
+
+function renderFinishing(app, all, sp, regions, target, subject) {
+  const prot = protectedStatsFor(app, subject, sp);
+  const sameSex = (app.settings.color.subjectSex ?? 'same') === 'same';
+  const plan = planFinishing({ creatures: all, regions, target, subject, protectedStats: prot, sameSex, stats: sp.mutableStats });
+  const wrap = (...children) => {
+    const s = section(4, '完成個体の色付けロードマップ', ...children);
+    s.id = 'color-roadmap';
+    return s;
+  };
+  const sName = creatureName(subject);
+
+  if (plan.status === 'no-target') {
+    return wrap(h('p', null, `③ で、少なくとも1つの部位の色を選んでください。選ぶと、「${sName}」に色を付けるまでの道のりが表示されます。`));
+  }
+  if (plan.status === 'already') {
+    return wrap(notice('ok', `「${sName}」は、すでに目標の配色です`, h('p', null, '交配は不要です。')));
+  }
+  if (plan.reason === 'subject-sex') return wrap(notice('warn', null, h('p', null, IMPOSSIBLE_TEXT['subject-sex'])));
+
+  const baseSexName = sexName(plan.baseSex);
+  const parts = [
+    h(
+      'p',
+      { class: 'section-help' },
+      `「${sName}」（${sexName(subject.sex)}）に目標の色を付けるため、まず反対の性別（${baseSexName}）で目標の色を持つ「色の土台」を用意し（段階1）、最後に「${sName}」と掛け合わせます（段階2）。土台作りには「${sName}」自身は使いません。`,
+    ),
+  ];
+
+  // ----- 段階1 -----
+  const st1 = plan.stage1;
+  const stage1 = [
+    h('h3', { class: 'stage-head' }, badge('段階1', 'pending'), ' 色の土台作り'),
+    h('p', null, `${baseSexName}で、次の色を持つ個体を用意します。`),
+    h('div', { class: 'region-results' }, plan.baseRegions.map((r) => h('div', { class: 'region-result' }, h('span', { class: 'muted' }, `部位${r}`), swatch(target[r], true), colorName(target[r])))),
+  ];
+  if (plan.onlySubject.length) {
+    stage1.push(
+      notice(
+        'info',
+        null,
+        h('p', null, `${plan.onlySubject.map((r) => `部位${r}の色（${colorName(target[r])}）`).join('、')}は、「${sName}」しか持っていないため、土台には持たせられません。仕上げの交配では、この部位は50%になります。`),
+      ),
+    );
+  }
+  let baseLabel = '段階1で作った土台';
+  let baseCreature = null;
+  if (st1.status === 'owned') {
+    const best = plan.candidates[0];
+    baseCreature = best.creature;
+    baseLabel = creatureName(best.creature);
+    stage1.push(
+      notice('ok', `手持ちに、条件に合う${baseSexName}がいます（交配は不要です）`, h('p', null, '土台には、野生の個体値が完成個体に近いものを選びましょう。近い順に並べています。')),
+      h(
+        'div',
+        { class: 'base-candidates' },
+        plan.candidates.slice(0, 5).map((cand, i) =>
+          h(
+            'div',
+            { class: `card base-candidate${i === 0 ? ' is-best' : ''}` },
+            h('div', { class: 'pc-head' }, h('strong', null, creatureName(cand.creature)), sexLabel(cand.creature.sex)),
+            i === 0 ? h('div', { class: 'badges' }, badge('個体値がいちばん近い', 'stack')) : null,
+            h('p', { class: 'small' }, cand.differing === 0 ? '個体値は、比べたステータスがすべて同じです。' : `個体値の違い：${cand.diffs.filter((d) => d.subject !== d.base).map((d) => `${statName(d.stat)}（${d.subject} と ${d.base}）`).join('、')}`),
+            h('p', { class: 'small muted' }, `カウンター合計 ${formatInt(counterTotal(cand.creature))}`),
+          ),
+        ),
+      ),
+      plan.candidates.length > 5 ? h('p', { class: 'small muted' }, `ほか ${plan.candidates.length - 5}体`) : null,
+    );
+  } else if (st1.status === 'ok') {
+    baseLabel = `ステップ${st1.steps.at(-1).no}の子（色の土台）`;
+    stage1.push(
+      h('p', null, `手持ちの個体どうしで、${baseSexName}の土台を作ります。全部で ${st1.steps.length}ステップ、卵の合計の目安は 約${round1(st1.totalExpectedEggs)}個です。`),
+      ...planStepsView(st1, { finalLabel: '色の土台ができます' }),
+      h('p', { class: 'small muted' }, `土台作りに使う親は、野生の個体値が「${sName}」に近いものを選ぶと、仕上げのときに個体値がそろいやすくなります。`),
+    );
+  } else {
+    stage1.push(notice('warn', null, h('p', null, IMPOSSIBLE_TEXT[plan.reason] ?? IMPOSSIBLE_TEXT.unreachable)));
+  }
+  parts.push(h('div', { class: 'roadmap-stage' }, ...stage1));
+
+  // ----- 段階2 -----
+  if (plan.status === 'ok') {
+    const s2 = plan.stage2;
+    const avg = averageTries(s2.pTotal);
+    const subjectParent = h('div', { class: 'parent' }, h('div', { class: 'small muted' }, `色を付けたい個体（${sexName(subject.sex)}）`), h('strong', null, sName));
+    const baseParent = h('div', { class: 'parent' }, h('div', { class: 'small muted' }, `色の土台（${baseSexName}）`), h('strong', null, baseLabel));
+    const pair = subject.sex === 'male' ? [subjectParent, baseParent] : [baseParent, subjectParent];
+    const stage2 = [
+      h('h3', { class: 'stage-head' }, badge('段階2', 'pending'), ' 仕上げの交配'),
+      h('div', { class: 'pair' }, pair[0], h('span', { class: 'times', 'aria-label': 'かける' }, '×'), pair[1]),
+      h('p', null, '狙い：', h('strong', null, sameSex ? `${sexName(subject.sex)}の子` : '子（オス・メスどちらでも）'), prot.length ? ' で、守りたいステータスを受け継ぎ、次の色がそろったもの' : ' で、次の色がそろったもの'),
+      h(
+        'div',
+        { class: 'region-results' },
+        s2.regions.map((d) =>
+          h(
+            'div',
+            { class: 'region-result' },
+            h('span', { class: 'muted' }, `部位${d.region}`),
+            swatch(d.color, true),
+            colorName(d.color),
+            d.how === 'certain' ? badge('両親とも持っているので確定', 'clean') : badge(`${d.subjectHas ? '色を付けたい個体' : '土台'}だけが持っている → 50%`, 'ok'),
+          ),
+        ),
+      ),
+      h(
+        'dl',
+        { class: 'kv' },
+        h('dt', null, '守りたいステータスを受け継ぐ'),
+        h('dd', null, keepText(s2)),
+        h('dt', null, '色がそろう'),
+        h('dd', null, pct(s2.pColor, 1)),
+        h('dt', null, '性別'),
+        h('dd', null, sameSex ? `${pct(s2.pSex, 0)}（${sexName(subject.sex)}）` : '100%（どちらでもよい）'),
+        h('dt', null, '1回で完成個体が生まれる確率'),
+        h('dd', null, h('span', { class: 'prob-inline' }, pct(s2.pTotal, 2))),
+        h('dt', null, '試す回数の目安'),
+        h('dd', null, `平均 約${round1(avg)}回（50%の確率で ${formatInt(triesFor(s2.pTotal, 0.5))}回以内、90%の確率で ${formatInt(triesFor(s2.pTotal, 0.9))}回以内）`),
+      ),
+      h('p', { class: 'small muted' }, '「1回」は卵1個（子1体）のことです。確率は、守りたいステータス × 色 × 性別 をかけ合わせたものです。'),
+    ];
+    parts.push(h('div', { class: 'roadmap-stage final' }, ...stage2));
+
+    parts.push(
+      notice(
+        'info',
+        '土台の選び方',
+        h('p', null, `土台には、野生の個体値が「${sName}」に近いものを選びましょう。個体値が違うステータスは、45%の確率で低い方の値を受け継ぐため、守りたいステータス以外も変わってしまうことがあります。`),
+      ),
+      notice(
+        'warn',
+        '変異と色について',
+        h('p', null, 'オーバーフロー済みの個体は新しい変異が起きる可能性があり、変異が起きると色の部位がランダムに1か所変わります'),
+        h('p', null, '土台側も、カウンターが20未満なら変異が起きることがあり、そのときも色の部位がランダムに1か所変わります'),
+      ),
+    );
+    if (baseCreature && counterTotal(subject) < 0 && counterTotal(baseCreature) < 0) {
+      parts.push(notice('danger', 'OF済みどうしの掛け合わせになります', h('p', null, 'マイナスどうしを足すと反転して、子のカウンターがプラスの大きな数に戻ってしまいます。土台はカウンターが0以上の個体にしましょう。')));
+    }
+  }
+  parts.push(h('p', { class: 'small muted' }, '色の候補と土台の候補は、ASB に登録されている個体だけから作っています。色の変異は使いません。'));
+  return wrap(...parts);
 }

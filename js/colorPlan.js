@@ -208,3 +208,101 @@ export function ownedColorsByRegion(creatures, regions) {
 }
 
 export { popcount };
+
+/** 守りたいステータス1つを受け継ぐ確率 (ASA: 高い方の野生＋高い方の変異をセットで受け継ぐ) */
+export const KEEP_STAT_CHANCE = 0.55;
+
+/**
+ * 「色を付けたい個体」(完成個体) に目標の色を付けるロードマップ。
+ *   段階1「色の土台作り」: 色を付けたい個体と反対の性別で、目標の色を持つ相手 (土台) を作る。
+ *                         色を付けたい個体そのものは使わない (カウンターが混ざらないように)。
+ *   段階2「仕上げの交配」: 色を付けたい個体 × 土台。
+ * @param {object} o
+ * @param {Array} o.creatures 個体 (補正を反映済み)
+ * @param {number[]} o.regions 使われている部位の番号
+ * @param {object} o.target 部位番号 → 色ID (指定なしは null)
+ * @param {object} o.subject 色を付けたい個体
+ * @param {number[]} o.protectedStats 守りたいステータス
+ * @param {boolean} o.sameSex 完成個体を色を付けたい個体と同じ性別にしたいか
+ * @param {number[]} o.stats 野生の個体値を比べるステータス (レベルが入るもの)
+ */
+export function planFinishing(o) {
+  const { subject } = o;
+  const targetRegions = o.regions.filter((r) => o.target[r] != null);
+  if (targetRegions.length === 0) return { status: 'no-target' };
+  if (subject.sex !== 'male' && subject.sex !== 'female') return { status: 'impossible', reason: 'subject-sex' };
+  const subjectColors = Array.isArray(subject.colors) ? subject.colors : [];
+  const subjectHas = (r) => subjectColors[r] === o.target[r];
+  if (targetRegions.every(subjectHas)) return { status: 'already', targetRegions };
+
+  const baseSex = subject.sex === 'male' ? 'female' : 'male';
+  const others = o.creatures.filter((c) => c.guid !== subject.guid);
+  const usable = others.filter((c) => isBreedable(c) && Array.isArray(c.colors));
+
+  // 目標の色を、色を付けたい個体しか持っていない部位は、土台には持たせられない (その部位は50%)
+  const onlySubject = targetRegions.filter((r) => !usable.some((c) => c.colors[r] === o.target[r]));
+  const baseRegions = targetRegions.filter((r) => !onlySubject.includes(r));
+  const baseTarget = {};
+  for (const r of baseRegions) baseTarget[r] = o.target[r];
+  const stage1 = planColors({ creatures: others, regions: o.regions, target: baseTarget, finalSex: baseSex });
+
+  // 段階2の色: 両親とも持っていれば確定、どちらか一方なら50%
+  const regionsDetail = targetRegions.map((r) => {
+    const s = subjectHas(r);
+    const b = baseRegions.includes(r);
+    return { region: r, color: o.target[r], subjectHas: s, baseHas: b, how: s && b ? 'certain' : 'half' };
+  });
+  const pColor = regionsDetail.reduce((p, d) => p * (d.how === 'certain' ? 1 : 0.5), 1);
+
+  // 手持ちの土台の候補: 野生の個体値が完成個体に近い順
+  let candidates = [];
+  if (stage1.status === 'owned') candidates = rankBases(subject, stage1.owned, o.stats, o.protectedStats);
+  const base = candidates[0]?.creature ?? null;
+
+  // 守りたいステータス: 土台が同じ値以上を持っていれば確定、そうでなければ55%
+  // (これから作る土台は値が分からないので55%として計算する)
+  const keep = o.protectedStats.map((st) => ({ stat: st, certain: !!base && keepsAtLeast(base, subject, st) }));
+  const k = keep.filter((x) => !x.certain).length;
+  const pKeep = KEEP_STAT_CHANCE ** k;
+  const pSex = o.sameSex ? 0.5 : 1;
+  const pTotal = pColor * pKeep * pSex;
+
+  return {
+    status: stage1.status === 'impossible' ? 'impossible' : 'ok',
+    reason: stage1.status === 'impossible' ? stage1.reason : null,
+    missing: stage1.missing ?? null,
+    targetRegions,
+    baseSex,
+    baseRegions,
+    onlySubject,
+    stage1,
+    candidates,
+    stage2: { regions: regionsDetail, pColor, keep, k, pKeep, pSex, pTotal },
+  };
+}
+
+const wildOf = (c, s) => (c.levelsWild ? c.levelsWild[s] ?? 0 : 0);
+const mutOf = (c, s) => (c.levelsMutated ? c.levelsMutated[s] ?? 0 : 0);
+
+/**
+ * 土台と掛けたとき、そのステータスで完成個体の値 (野生・変異) を必ず下回らないか。
+ * ASA は「高い方どうし」か「低い方どうし」をセットで受け継ぐので、土台がどちらも同じ以上なら確定。
+ */
+export function keepsAtLeast(base, subject, stat) {
+  return wildOf(base, stat) >= wildOf(subject, stat) && mutOf(base, stat) >= mutOf(subject, stat);
+}
+
+/**
+ * 土台の候補を、野生の個体値が完成個体に近い順に並べる。
+ * 同じなら、守りたいステータスを確実に受け継げる (同じ値を持つ) 候補を先にする。
+ */
+export function rankBases(subject, candidates, stats, protectedStats = []) {
+  return candidates
+    .map((c) => {
+      const diffs = stats.map((s) => ({ stat: s, subject: wildOf(subject, s), base: wildOf(c, s) }));
+      const distance = diffs.reduce((sum, d) => sum + Math.abs(d.subject - d.base), 0);
+      const uncertain = protectedStats.filter((s) => !keepsAtLeast(c, subject, s)).length;
+      return { creature: c, diffs, distance, uncertain, differing: diffs.filter((d) => d.subject !== d.base).length };
+    })
+    .sort((a, b) => a.distance - b.distance || a.uncertain - b.uncertain || a.creature.name.localeCompare(b.creature.name, 'ja', { numeric: true }));
+}

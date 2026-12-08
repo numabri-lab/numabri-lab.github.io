@@ -1,24 +1,93 @@
-// 「設定」タブ: 自動読み込み、アクセス許可の案内、インストール、保存したデータ。
+// 「設定」タブ: 自動読み込み、アクセス許可の案内、厳選済みの親の目印、インストール、保存したデータ。
 import { h, section, notice } from './dom.js';
 import { NOT_SUPPORTED_TEXT, renderRegisteredBox } from './fileUi.js';
+import { markerGuide } from './mutationView.js';
+import { DEFAULT_MARKER, normalizeText } from '../breeding.js';
 
 export function renderSettings(app) {
   const frag = document.createDocumentFragment();
   frag.append(
     h('h1', { class: 'page-title' }, '設定'),
-    h('p', { class: 'page-lead' }, 'ファイルの自動読み込みや、このブラウザに保存するデータの設定です。設定はこのブラウザの中に保存されます。'),
-    renderAutoLoad(app),
-    renderPermissionGuide(app),
-    renderInstall(app),
-    renderData(app),
+    h('p', { class: 'page-lead' }, 'ファイルの自動読み込みや、厳選済みの親の目印、このブラウザに保存するデータの設定です。設定はこのブラウザの中に保存されます。'),
   );
+  // 表示する区切りだけに、上から順に番号を振る
+  let no = 0;
+  const next = () => ++no;
+  for (const render of [renderAutoLoad, renderPermissionGuide, renderMarker, renderInstall, renderData]) {
+    const el = render(app, no + 1);
+    if (el) {
+      next();
+      frag.append(el);
+    }
+  }
   return frag;
 }
 
-function renderAutoLoad(app) {
+function renderMarker(app, no) {
+  const example = h('p', { class: 'small muted', 'aria-live': 'polite' });
+  const showExample = (value) => {
+    const m = normalizeText(value);
+    example.replaceChildren(
+      m
+        ? `いまの目印：「${m}」　名前の例：${m}ツミアゲ`
+        : h('span', { class: 'warn-text' }, '目印が空です。空のままだと、厳選済みの親を見分けられません。'),
+    );
+  };
+  const input = h('input', {
+    type: 'text',
+    id: 'marker-input',
+    maxlength: '20',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    value: app.settings.parentMarker ?? DEFAULT_MARKER,
+    'aria-describedby': 'marker-help',
+    oninput: (e) => {
+      app.updateSettings((s) => {
+        s.parentMarker = e.target.value;
+      });
+      showExample(e.target.value);
+    },
+  });
+  showExample(input.value);
+  return section(
+    no,
+    '厳選済みの親の目印',
+    h(
+      'p',
+      { id: 'marker-help' },
+      'ゲーム内で名前の先頭に付ける目印です。名前がこの目印で始まる個体を、「変異ブリーディング」タブで厳選済みの親（積み上げ用のオスと、クリーンなメスの代表）として扱います。全角・半角の違いは区別しません。',
+    ),
+    h(
+      'div',
+      { class: 'marker-row' },
+      h('label', { for: 'marker-input' }, '目印'),
+      input,
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'button button-secondary button-small',
+          onclick: () => {
+            app.updateSettings((s) => {
+              s.parentMarker = DEFAULT_MARKER;
+            });
+            input.value = DEFAULT_MARKER;
+            showExample(DEFAULT_MARKER);
+            app.toast(`目印を初期値「${DEFAULT_MARKER}」に戻しました。`);
+          },
+        },
+        `初期値（${DEFAULT_MARKER}）に戻す`,
+      ),
+    ),
+    example,
+    h('details', { class: 'more' }, h('summary', null, '目印の付け方と、ASB への登録のしかた'), ...markerGuide(app.settings.parentMarker)),
+  );
+}
+
+function renderAutoLoad(app, no) {
   if (!app.fileSupport) {
     return section(
-      1,
+      no,
       'ファイルの自動読み込み',
       notice('info', null, h('p', null, NOT_SUPPORTED_TEXT), h('p', null, 'このブラウザでは、今までどおりアプリを開くたびに「はじめに」タブでファイルを選んでください。')),
       h('p', { class: 'small muted' }, 'Firefox や Safari、スマートフォンのブラウザでは、ブラウザの仕組み上この機能を使えません。'),
@@ -41,7 +110,7 @@ function renderAutoLoad(app) {
   );
 
   return section(
-    1,
+    no,
     'ファイルの自動読み込み',
     h(
       'p',
@@ -74,17 +143,17 @@ function renderAutoLoad(app) {
         h('li', null, 'アプリを開いたとき：読む許可が残っていれば、登録したファイルの最新の内容を自動で読み込みます。'),
         h('li', null, 'アプリの画面に戻ってきたとき：ファイルが更新されていれば、自動で読み直します。'),
         h('li', null, '画面右上の「再読み込み」を押すと、いつでも今すぐ読み直せます。'),
-        h('li', null, 'このブラウザに覚えさせるのは「どのファイルか」という目印だけです。ファイルの中身を外部へ送ることはありません。'),
+        h('li', null, 'このブラウザに覚えさせるのは「どのファイルか」という情報だけです。ファイルの中身を外部へ送ることはありません。'),
         h('li', null, '求めるのは「読む」許可だけです。ファイルを書き換える許可は求めません。'),
       ),
     ),
   );
 }
 
-function renderPermissionGuide(app) {
+function renderPermissionGuide(app, no) {
   if (!app.fileSupport) return null;
   return section(
-    2,
+    no,
     'アクセス許可について',
     h('p', null, 'ブラウザは、安全のため「このページがパソコンのファイルを読んでよいか」を確認します。次のように選ぶと、毎回の手間がなくなります。'),
     h(
@@ -113,7 +182,7 @@ function renderPermissionGuide(app) {
   );
 }
 
-function renderInstall(app) {
+function renderInstall(app, no) {
   const installed = app.isInstalled();
   const children = [
     h('p', null, 'このアプリをパソコンにインストールすると、デスクトップやスタートメニューから、ふつうのアプリのように開けます。インストールして使うと、ファイルの読み込み許可も残りやすくなります。'),
@@ -137,20 +206,20 @@ function renderInstall(app) {
       h('p', { class: 'small muted' }, 'ブラウザのバージョンによって、表示の言葉や場所が少し違うことがあります。すでにインストール済みの場合は、マークが表示されません。'),
     );
   }
-  return section(3, 'アプリとしてインストール', ...children);
+  return section(no, 'アプリとしてインストール', ...children);
 }
 
 // 確認のダイアログを出さずに、2回押しで消す (誤操作防止)
 let clearArmedUntil = 0;
 
-function renderData(app) {
+function renderData(app, no) {
   return section(
-    4,
+    no,
     '保存したデータ',
     h(
       'ul',
       null,
-      h('li', null, '目標の設定・補正・次に開いたときのための読み込み結果・登録したファイルの目印は、このブラウザの中にだけ保存します。インターネット上のどこにも送信しません。'),
+      h('li', null, '目標の設定・補正・親の目印・メスの頭数・次に開いたときのための読み込み結果・登録したファイルの情報は、このブラウザの中にだけ保存します。インターネット上のどこにも送信しません。'),
       h('li', null, 'ASB のファイルを書き換えることはありません。'),
     ),
     h(
@@ -190,6 +259,6 @@ function renderData(app) {
         'このブラウザに保存したデータをすべて消す',
       ),
     ),
-    h('p', { class: 'small muted' }, '消すと、目標の設定・補正・登録したファイルの目印もなくなります。'),
+    h('p', { class: 'small muted' }, '消すと、目標の設定・補正・親の目印の設定・メスの頭数・登録したファイルの情報もなくなります。'),
   );
 }

@@ -77,10 +77,40 @@ def mut(stat_levels):
     return m
 
 
+# 基本の個体値 (野生レベル)。積み上げ用オスとクリーンなメスは、ここをそろえておく
+BASE_WILD = [40, 35, 0, 30, 32, 0, 0, 38, 41, 0, 0, 0]
+
+
+def wild_with(changes):
+    w = list(BASE_WILD)
+    for i, v in changes.items():
+        w[i] = v
+    return w
+
+
 creatures = [
-    # --- オス ---
-    creature("ツミアゲ", "male", mutated=mut({0: 24, 8: 2}), mat=3, pat=19,
+    # --- 目印「親_」の付いた厳選済みの親 (ASB にはこの親だけを登録する想定) ---
+    # 積み上げ用オスの候補が2体 (変異の進み具合と、野生の個体値が違う)
+    creature("親_ツミアゲ", "male", mutated=mut({0: 24}), mat=3, pat=15,
              colors=[BLACK, 0, DARK_GREY, 0, DINO_DARKER_GREY, LIGHT_GREEN], father="ゼンダイ", mother="メス01", gen=12),
+    creature("親_ツミアゲ2", "male", wild=wild_with({0: 42}), mutated=mut({0: 20}), mat=1, pat=12,
+             colors=[DARK_GREY, 0, BLACK, 0, LIGHT_GREY, LIGHT_GREEN], gen=10),
+    # クリーンなメスの代表 (2体は値がそろっている。親_メス03 だけ重量の個体値が違う)
+    creature("親_メス代表", "female", colors=[BLACK, 0, LIGHT_RED, 0, DINO_DARKER_GREY, LIGHT_GREEN]),
+    creature("親_メス代表2", "female", colors=[DARK_GREY, 0, LIGHT_RED, 0, ALBINO, LIGHT_GREEN]),
+    creature("親_メス03", "female", wild=wild_with({7: 36}),
+             colors=[LIGHT_GREY, 0, DARK_GREY, 0, ALBINO, LIGHT_RED]),
+    # --- 目印の付いた親から生まれた子 ---
+    # 体力に変異 (父から +1。色も1か所変わっている)
+    creature("ツミアゲの息子", "male", mutated=mut({0: 26}), pat=19,
+             colors=[BLACK, 0, DINO_DARK_RED, 0, DINO_DARKER_GREY, LIGHT_GREEN], father="親_ツミアゲ", mother="親_メス代表", gen=13),
+    # 変異なし (父の変異を受け継いだだけ)
+    creature("ツミアゲの娘", "female", mutated=mut({0: 24}), pat=18,
+             colors=[DARK_GREY, 0, LIGHT_RED, 0, DINO_DARKER_GREY, LIGHT_GREEN], father="親_ツミアゲ", mother="親_メス代表2", gen=13),
+    # 近接攻撃力に変異 (母から +1)
+    creature("ツミアゲの娘2", "female", mutated=mut({8: 2}), mat=1, pat=18,
+             colors=[BLACK, 0, LIGHT_RED, 0, LIGHT_GREY, LIGHT_GREEN], father="親_ツミアゲ", mother="親_メス代表", gen=13),
+    # --- そのほかの個体 ---
     creature("ゼロ", "male", colors=[RED, 0, LIGHT_RED, 0, DINO_DARKER_GREY, LIGHT_RED]),
     creature("オーバー", "male", mutated=mut({8: 4}), mat=1, pat=-2147483620,
              colors=[DINO_DARK_RED, 0, BLACK, 0, LIGHT_GREY, LIGHT_ORANGE], gen=33),
@@ -88,21 +118,13 @@ creatures = [
              colors=[DARK_GREEN, 0, DINO_MEDIUM_GREEN, 0, DARK_GREY, LIGHT_GREEN], gen=29),
     creature("キョセイ", "male", flags=1 | 128,
              colors=[LIGHT_GREY, 0, DINO_LIGHT_GREEN, 0, BLACK, LIGHT_YELLOW]),
-    # --- メス ---
     creature("メス01", "female", colors=[BLACK, 0, LIGHT_RED, 0, ALBINO, LIGHT_GREEN]),
-    creature("メス02", "female", colors=[DARK_GREY, 0, LIGHT_RED, 0, DINO_DARKER_GREY, LIGHT_GREEN]),
-    creature("メス03", "female", colors=[LIGHT_GREY, 0, DARK_GREY, 0, ALBINO, LIGHT_RED]),
     creature("メス04", "female", colors=[DINO_DARK_GREEN, 0, BLACK, 0, LIGHT_GREY, DINO_LIGHT_BLUE]),
     creature("メス05", "female", colors=[RED, 0, DINO_DARK_RED, 0, DINO_DARKER_GREY, LIGHT_GREEN]),
-    creature("メス06", "female", colors=[BLACK, 0, DARK_GREY, 0, LIGHT_GREY, LIGHT_ORANGE]),
-    creature("ミュータ", "female", mutated=mut({0: 2}), mat=1,
-             colors=[DARK_GREY, 0, LIGHT_RED, 0, DINO_DARKER_GREY, LIGHT_GREEN]),
-    creature("ツミアゲの娘", "female", mutated=mut({0: 26, 8: 2}), mat=1, pat=22,
-             colors=[BLACK, 0, DARK_GREY, 0, LIGHT_GREY, LIGHT_GREEN], father="ツミアゲ", mother="メス02", gen=13),
     creature("バイバイ姉", "female", mat=268435456, pat=268435456,
              colors=[DARK_GREEN, 0, DINO_MEDIUM_GREEN, 0, DARK_GREY, LIGHT_GREEN], gen=29),
     creature("オーバーの娘", "female", pat=-2147483619, mutated=mut({8: 4}),
-             colors=[DINO_DARK_RED, 0, BLACK, 0, ALBINO, LIGHT_ORANGE], father="オーバー", mother="メス03", gen=34),
+             colors=[DINO_DARK_RED, 0, BLACK, 0, ALBINO, LIGHT_ORANGE], father="オーバー", mother="メス04", gen=34),
     creature("シボウ", "female", status=1,
              colors=[DINO_LIGHT_GREEN, 0, RED, 0, DINO_DARK_GREEN, LIGHT_GREEN]),
     # --- 親として名前だけ登録された「仮の個体」 ---

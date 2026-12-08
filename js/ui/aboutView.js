@@ -2,7 +2,7 @@
 import { h, section } from './dom.js';
 import { SPECIES_LIST } from '../species/index.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export function renderAbout() {
   const frag = document.createDocumentFragment();
@@ -24,7 +24,7 @@ export function renderAbout() {
         null,
         h('li', null, '読み込んだファイルはブラウザの中だけで処理し、外部へは送信しません（ページの設定で外部への通信を禁止しています）。'),
         h('li', null, 'ASB のファイルを書き換えることはありません。自動読み込みでも、求めるのは「読む」許可だけです。'),
-        h('li', null, '目標や補正などのアプリ独自のデータは、このブラウザの中（localStorage）に保存します。自動読み込みのために登録したファイルの目印も、このブラウザの中（IndexedDB）にだけ保存します。「設定」タブからいつでも消せます。'),
+        h('li', null, '目標や補正などのアプリ独自のデータは、このブラウザの中（localStorage）に保存します。自動読み込みのために登録したファイルの情報（どのファイルか）も、このブラウザの中（IndexedDB）にだけ保存します。「設定」タブからいつでも消せます。'),
       ),
     ),
     section(

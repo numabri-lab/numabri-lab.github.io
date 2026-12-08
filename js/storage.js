@@ -7,8 +7,28 @@ export const DEFAULT_SETTINGS = {
   // 登録したファイルを、アプリを開くたびに自動で読み直す (Chrome・Edge のみ)
   autoLoad: true,
   speciesId: 'tek-giganotosaurus',
-  mutation: { stat: null, stackMaleGuid: null, transferMaleGuid: null },
-  color: { target: {}, finalSex: 'any' },
+  // 厳選済みの親の目印 (ゲーム内で名前の先頭に付ける文字)
+  parentMarker: '親_',
+  mutation: {
+    stat: null,
+    // ステータスごとに「このオスで計算する」で選んだオス (ステータス番号 → guid)
+    calcMale: {},
+    // クリーンなメスの頭数 (入力された数。未入力なら null)
+    femaleCount: null,
+    // OF の計算に使う、最初に掛け合わせるオス・メスのカウンター合計 (入力された数)
+    ofMaleCounter: null,
+    ofFemaleCounter: null,
+  },
+  color: {
+    target: {},
+    finalSex: 'any',
+    // 色を付けたい個体 (guid)。null なら、配色だけを作るロードマップ
+    subjectGuid: null,
+    // 守りたいステータス (個体の guid → ステータス番号の並び)
+    protect: {},
+    // 完成個体の性別: 'same' (色を付けたい個体と同じ) / 'any'
+    subjectSex: 'same',
+  },
   // 個体ごとの補正 (guid → { levelsMutated: {ステータス番号: レベル}, mutMat, mutPat, colors: {部位: 色ID} })
   overrides: {},
 };
@@ -36,8 +56,13 @@ export function loadSettings() {
   return {
     ...DEFAULT_SETTINGS,
     ...s,
-    mutation: { ...DEFAULT_SETTINGS.mutation, ...(s.mutation ?? {}) },
-    color: { ...DEFAULT_SETTINGS.color, ...(s.color ?? {}), target: { ...(s.color?.target ?? {}) } },
+    mutation: { ...DEFAULT_SETTINGS.mutation, ...(s.mutation ?? {}), calcMale: { ...(s.mutation?.calcMale ?? {}) } },
+    color: {
+      ...DEFAULT_SETTINGS.color,
+      ...(s.color ?? {}),
+      target: { ...(s.color?.target ?? {}) },
+      protect: { ...(s.color?.protect ?? {}) },
+    },
     overrides: { ...(s.overrides ?? {}) },
   };
 }

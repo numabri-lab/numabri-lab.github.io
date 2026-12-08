@@ -13,7 +13,6 @@ import {
   counterCategory,
   targetMutationChance,
   generationsToOverflow,
-  analyzeMutation,
   ANY_MUTATION_CHANCE,
   triesFor,
 } from '../js/mutation.js';
@@ -52,8 +51,8 @@ test('サンプルのライブラリを読み取れる', () => {
   const lib = parseLibraryText(sampleText, 'sample.json');
   assert.equal(lib.game, 'ASA');
   assert.equal(lib.formatVersion, '1.13');
-  assert.equal(lib.speciesCounts['tek-giganotosaurus'], 16);
-  assert.equal(lib.creatures.length, 17); // TEK ギガ16体＋仮の個体1体
+  assert.equal(lib.speciesCounts['tek-giganotosaurus'], 18);
+  assert.equal(lib.creatures.length, 19); // TEK ギガ18体＋仮の個体1体
   const over = lib.creatures.find((c) => c.name === 'オーバー');
   assert.equal(over.mutPat, -2147483620);
   assert.equal(over.sex, 'male');
@@ -67,7 +66,7 @@ test('サンプルのライブラリを読み取れる', () => {
   assert.equal(isBreedable(neutered), false);
   const ph = lib.creatures.find((c) => c.name === 'ゼンダイ');
   assert.equal(ph.placeholder, true);
-  const child = lib.creatures.find((c) => c.name === 'ツミアゲ');
+  const child = lib.creatures.find((c) => c.name === '親_ツミアゲ');
   assert.equal(child.fatherGuid, ph.guid);
 });
 
@@ -98,29 +97,6 @@ test('OF までの世代数', () => {
   assert.equal(generationsToOverflow(2), 31);
   assert.equal(generationsToOverflow(60), 27);
   assert.equal(generationsToOverflow(0), Infinity);
-});
-
-test('サンプルで変異ブリーディングの現在地を判断できる', () => {
-  const lib = parseLibraryText(sampleText);
-  const a = analyzeMutation({ creatures: lib.creatures, species: tek, stat: 0, serverMultipliers: lib.serverMultipliers, statName: '体力' });
-  assert.equal(a.stackMale.c.name, 'ツミアゲ');
-  assert.equal(a.mutations, 12);
-  assert.equal(a.stageId, 'of-transfer'); // カウンター20以上で、OF済みの個体がいる
-  assert.deepEqual(a.pendingFemales.map((r) => r.c.name), ['ツミアゲの娘']);
-  assert.equal(a.transferMale.c.name, 'ゼロ');
-  assert.equal(a.overflow.growMale.c.name, 'バイバイ');
-  assert.equal(a.overflow.generations, 2);
-  assert.ok(a.steps.some((s) => s.text.includes('オーバーの娘')));
-  // 死亡・去勢・仮の個体は交配の候補にならない
-  assert.ok(!a.males.some((r) => r.c.name === 'キョセイ'));
-  assert.ok(!a.rows.some((r) => r.c.name === 'ゼンダイ'));
-
-  // OF済みのオスを積み上げ役にすると、OF済みのメスとの掛け合わせを警告する
-  const over = lib.creatures.find((c) => c.name === 'オーバー');
-  const b = analyzeMutation({ creatures: lib.creatures, species: tek, stat: 8, stackMaleGuid: over.guid, serverMultipliers: lib.serverMultipliers });
-  assert.equal(b.stageId, 'of-stack');
-  assert.ok(b.warnings.some((w) => w.includes('オーバーの娘')));
-  assert.ok(!b.usableFemales.some((r) => r.c.name === 'オーバーの娘'));
 });
 
 test('色の選択肢は交配できる個体が持つ色だけ', () => {
