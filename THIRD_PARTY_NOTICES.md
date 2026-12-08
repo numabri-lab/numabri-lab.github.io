@@ -4,7 +4,11 @@
 
 ## arkutils/species-images
 
-- 使っているもの: `img/species/tek-giganotosaurus.png`（元: `Tek Giganotosaurus_ASA.png`）、`img/species/tek-giganotosaurus_m.png`（元: `Tek Giganotosaurus_ASA_m.png`）
+- 使っているもの（`img/species/` 内。カッコ内は元のファイル名）:
+  - `tek-giganotosaurus.png`（`Tek Giganotosaurus_ASA.png`）、`tek-giganotosaurus_m.png`（`Tek Giganotosaurus_ASA_m.png`）
+  - `tek-rex.png`（`Tek Rex_ASA.png`）、`tek-rex_m.png`（`Tek Rex_ASA_m.png`）
+  - `enigmasaur.png`（`Enigmasaur_ASA.png`）、`enigmasaur_m.png`（`Enigmasaur_ASA_m.png`）
+  - `snow-owl.png`（`Snow Owl_ASA.png`）、`snow-owl_m.png`（`Snow Owl_ASA_m.png`）
 - 入手先: https://github.com/arkutils/species-images
 
 ```

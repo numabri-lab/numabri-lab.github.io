@@ -89,6 +89,58 @@ ul, ol { margin: 0 0 0.8em; padding-left: 1.4em; }
   font-size: 0.8rem;
 }
 
+/* ---------- 生物の切り替え ---------- */
+.species-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px clamp(12px, 4vw, 40px);
+  border-bottom: 1px solid var(--border);
+  background: rgba(19, 33, 42, 0.7);
+}
+.species-switcher-label { font-weight: 800; color: var(--muted); font-size: 0.92rem; }
+.species-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.species-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.species-button:hover { border-color: var(--accent); }
+.species-button.is-selected { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.species-button.is-empty:not(.is-selected) { color: var(--muted); }
+.species-thumb {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+}
+.species-count { font-size: 0.82rem; font-weight: 600; opacity: 0.85; }
+@media (max-width: 560px) {
+  .species-switcher { padding-top: 8px; padding-bottom: 8px; }
+  .species-button { padding-right: 10px; font-size: 0.9rem; }
+  .species-thumb { width: 28px; height: 28px; }
+}
+
+.image-note {
+  margin: 6px 0;
+  padding: 4px 10px;
+  border-left: 3px solid var(--amber);
+  color: var(--amber);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
 /* ---------- タブ ---------- */
 .tabs {
   position: sticky;

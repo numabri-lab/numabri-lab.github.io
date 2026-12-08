@@ -47,6 +47,11 @@ const app = {
     return getSpeciesById(this.settings.speciesId) ?? SPECIES_LIST[0];
   },
 
+  /** 今の生物の設定 (変異ブリーディング・カラー厳選の目標など。生物ごとに別々に保存) */
+  get speciesSettings() {
+    return storage.speciesSettings(this.settings, this.species.id);
+  },
+
   /** 自動読み込みが動く状態か (対応ブラウザで、設定がオン) */
   get autoLoadActive() {
     return this.fileSupport && this.settings.autoLoad;
@@ -67,9 +72,21 @@ const app = {
     return this.lib.creatures.find((c) => c.guid === guid) ?? null;
   },
 
+  /** 設定を変えて保存する。fn には (全体の設定, 今の生物の設定) が渡される */
   updateSettings(fn) {
-    fn(this.settings);
+    fn(this.settings, this.speciesSettings);
     storage.saveSettings(this.settings);
+  },
+
+  /** 画面で扱う生物を切り替える (読み込んだファイルはそのまま) */
+  setSpecies(id) {
+    const sp = getSpeciesById(id);
+    if (!sp || sp.id === this.species.id) return;
+    this.updateSettings((s) => {
+      s.speciesId = sp.id;
+    });
+    this.toast(`${sp.nameJa}に切り替えました。`);
+    this.render();
   },
 
   /** 手動で選んだファイルを読む (登録はしない) */
@@ -111,12 +128,17 @@ const app = {
     const count = lib.speciesCounts[this.species.id] ?? 0;
     let saved = true;
     if (this.settings.remember) saved = storage.saveLibrary(lib);
+    // 対応している生物ごとの数 (いない生物は書かない)
+    const found = SPECIES_LIST.map((sp) => [sp, lib.speciesCounts[sp.id] ?? 0]).filter(([, n]) => n > 0);
+    const list = found.map(([sp, n]) => `${sp.nameJa} ${n}体`).join('・');
     this.message = {
       kind: count > 0 ? 'ok' : 'warn',
       text:
         count > 0
-          ? `読み込みました：${this.species.nameJa} ${count}体${lib.isSample ? '（サンプル）' : ''}`
-          : `読み込みましたが、${this.species.nameJa}が見つかりませんでした。`,
+          ? `読み込みました：${list}${lib.isSample ? '（サンプル）' : ''}`
+          : found.length
+            ? `読み込みました：${list}。いま選んでいる${this.species.nameJa}はいません。画面上部の「生物」の行で切り替えてください。`
+            : `読み込みましたが、対応している生物（${SPECIES_LIST.map((sp) => sp.nameJa).join('・')}）が見つかりませんでした。`,
       extra: [note, saved ? null : 'ファイルが大きいため、このブラウザへの保存はできませんでした（次回は読み込み直してください）。'].filter(Boolean).join(' ') || null,
     };
     this.render();
@@ -387,6 +409,7 @@ const app = {
       else a.removeAttribute('aria-current');
     }
     renderLibraryStatus(this);
+    renderSpeciesSwitcher(this);
     const main = document.getElementById('main');
     const scrollY = window.scrollY;
     clear(main);
@@ -416,6 +439,40 @@ function applyOverride(c, ov) {
     for (const [k, v] of Object.entries(ov.colors)) n.colors[Number(k)] = Math.max(0, Math.min(255, Math.trunc(Number(v)) || 0));
   }
   return n;
+}
+
+/** 画面上部: 生物の切り替えボタン (どのタブからでも切り替えられる) */
+function renderSpeciesSwitcher(app) {
+  const el = document.getElementById('species-switcher');
+  if (!el) return;
+  clear(el);
+  const current = app.species;
+  const counts = app.lib?.speciesCounts ?? null;
+  append(
+    el,
+    h('span', { class: 'species-switcher-label', id: 'species-switcher-label' }, '生物'),
+    h(
+      'div',
+      { class: 'species-buttons', role: 'group', 'aria-labelledby': 'species-switcher-label' },
+      ...SPECIES_LIST.map((sp) => {
+        const n = counts ? counts[sp.id] ?? 0 : null;
+        const selected = sp.id === current.id;
+        return h(
+          'button',
+          {
+            type: 'button',
+            class: `species-button${selected ? ' is-selected' : ''}${n === 0 ? ' is-empty' : ''}`,
+            'aria-pressed': selected ? 'true' : 'false',
+            title: `${sp.nameJa}（${sp.nameEn}）${n == null ? '' : `：読み込んだファイルに ${n}体`}`,
+            onclick: () => app.setSpecies(sp.id),
+          },
+          h('img', { class: 'species-thumb', src: sp.image.base, alt: '', width: 32, height: 32, loading: 'lazy' }),
+          h('span', { class: 'species-name' }, sp.shortNameJa),
+          n == null ? null : h('span', { class: 'species-count' }, `${n}体`),
+        );
+      }),
+    ),
+  );
 }
 
 /** 画面上部: 読み込み中のファイル名・日時・再読み込みボタン */
@@ -477,7 +534,19 @@ function renderLibraryStatus(app) {
 // 起動
 async function start() {
   const saved = app.settings.remember ? storage.loadLibrary() : null;
-  if (saved && Array.isArray(saved.creatures)) app.lib = saved;
+  if (saved && Array.isArray(saved.creatures)) {
+    app.lib = saved;
+    // 前のバージョンで読み込んだファイルには、あとから対応した生物の個体が入っていない
+    const known = Array.isArray(saved.supportedSpecies) ? saved.supportedSpecies : ['tek-giganotosaurus'];
+    const added = SPECIES_LIST.filter((sp) => !known.includes(sp.id));
+    if (added.length) {
+      app.message = {
+        kind: 'warn',
+        text: `アプリが更新され、${added.map((sp) => sp.nameJa).join('・')}にも対応しました。これらの生物を表示するには、ASB のファイルをもう一度読み込んでください。`,
+        extra: '自動読み込みを使っている場合は、自動で読み直されます（画面右上の「再読み込み」でも読み直せます）。',
+      };
+    }
+  }
   window.addEventListener('hashchange', () => {
     app.render(false);
     document.getElementById('main').focus({ preventScroll: true });

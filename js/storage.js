@@ -2,13 +2,9 @@
 const KEY_LIBRARY = 'numabri:library:v1';
 const KEY_SETTINGS = 'numabri:settings:v1';
 
-export const DEFAULT_SETTINGS = {
-  remember: true,
-  // 登録したファイルを、アプリを開くたびに自動で読み直す (Chrome・Edge のみ)
-  autoLoad: true,
-  speciesId: 'tek-giganotosaurus',
-  // 厳選済みの親の目印 (ゲーム内で名前の先頭に付ける文字)
-  parentMarker: '親_',
+// 生物ごとに分けて保存する設定 (変異ブリーディング・カラー厳選)。
+// 生物ごとに個体も目標も違うため、ほかの生物の設定とは混ぜない。
+export const DEFAULT_SPECIES_SETTINGS = {
   mutation: {
     stat: null,
     // ステータスごとに「このオスで計算する」で選んだオス (ステータス番号 → guid)
@@ -29,9 +25,40 @@ export const DEFAULT_SETTINGS = {
     // 完成個体の性別: 'same' (色を付けたい個体と同じ) / 'any'
     subjectSex: 'same',
   },
+};
+
+// バージョン 1.2.0 までは TEK ギガノトサウルスだけだったので、
+// そのころの設定 (生物ごとに分かれていない) は TEK ギガ用として引き継ぐ。
+const LEGACY_SPECIES_ID = 'tek-giganotosaurus';
+
+export const DEFAULT_SETTINGS = {
+  remember: true,
+  // 登録したファイルを、アプリを開くたびに自動で読み直す (Chrome・Edge のみ)
+  autoLoad: true,
+  // 画面で選んでいる生物
+  speciesId: 'tek-giganotosaurus',
+  // 厳選済みの親の目印 (ゲーム内で名前の先頭に付ける文字。全生物で共通)
+  parentMarker: '親_',
+  // 生物ごとの設定 (生物の id → DEFAULT_SPECIES_SETTINGS と同じ形)
+  species: {},
   // 個体ごとの補正 (guid → { levelsMutated: {ステータス番号: レベル}, mutMat, mutPat, colors: {部位: 色ID} })
   overrides: {},
 };
+
+/** 生物ごとの設定を、足りない項目を補って作る */
+function normalizeSpeciesSettings(v) {
+  const x = v && typeof v === 'object' ? v : {};
+  const d = DEFAULT_SPECIES_SETTINGS;
+  return {
+    mutation: { ...d.mutation, ...(x.mutation ?? {}), calcMale: { ...(x.mutation?.calcMale ?? {}) } },
+    color: {
+      ...d.color,
+      ...(x.color ?? {}),
+      target: { ...(x.color?.target ?? {}) },
+      protect: { ...(x.color?.protect ?? {}) },
+    },
+  };
+}
 
 function readJson(key) {
   try {
@@ -53,18 +80,28 @@ function writeJson(key, value) {
 
 export function loadSettings() {
   const s = readJson(KEY_SETTINGS) ?? {};
+  const { mutation, color, species: savedSpecies, ...rest } = s;
+  const species = {};
+  if (savedSpecies && typeof savedSpecies === 'object') {
+    for (const [id, v] of Object.entries(savedSpecies)) species[id] = normalizeSpeciesSettings(v);
+  }
+  // 1.2.0 までの設定を TEK ギガ用として引き継ぐ
+  if ((mutation || color) && !species[LEGACY_SPECIES_ID]) {
+    species[LEGACY_SPECIES_ID] = normalizeSpeciesSettings({ mutation, color });
+  }
   return {
     ...DEFAULT_SETTINGS,
-    ...s,
-    mutation: { ...DEFAULT_SETTINGS.mutation, ...(s.mutation ?? {}), calcMale: { ...(s.mutation?.calcMale ?? {}) } },
-    color: {
-      ...DEFAULT_SETTINGS.color,
-      ...(s.color ?? {}),
-      target: { ...(s.color?.target ?? {}) },
-      protect: { ...(s.color?.protect ?? {}) },
-    },
+    ...rest,
+    species,
     overrides: { ...(s.overrides ?? {}) },
   };
+}
+
+/** 生物ごとの設定を返す (まだなければ作る) */
+export function speciesSettings(settings, speciesId) {
+  if (!settings.species) settings.species = {};
+  if (!settings.species[speciesId]) settings.species[speciesId] = normalizeSpeciesSettings(null);
+  return settings.species[speciesId];
 }
 
 export function saveSettings(settings) {

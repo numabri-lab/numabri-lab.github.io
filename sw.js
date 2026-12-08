@@ -2,7 +2,7 @@
 // - このサイト自身の画面ファイル (HTML・CSS・JS・画像) だけを、控えとしてブラウザに保存する。
 // - いつもネットの最新版を優先し、つながらないときだけ控えを使う (更新がすぐ反映されるように)。
 // - ASB のファイルはここを通らない (ブラウザの中で直接読むため)。外部のサイトへの通信も扱わない。
-const CACHE = 'numabri-app-v1.2.0';
+const CACHE = 'numabri-app-v1.3.0';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

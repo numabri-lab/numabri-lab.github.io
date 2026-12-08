@@ -14,6 +14,11 @@ import uuid
 
 TEK = "/Game/PrimalEarth/Dinos/Giganotosaurus/BionicGigant_Character_BP.BionicGigant_Character_BP"
 GIGA = "/Game/PrimalEarth/Dinos/Giganotosaurus/Gigant_Character_BP.Gigant_Character_BP"
+TEK_REX = "/Game/PrimalEarth/Dinos/Rex/BionicRex_Character_BP.BionicRex_Character_BP"
+REX = "/Game/PrimalEarth/Dinos/Rex/Rex_Character_BP.Rex_Character_BP"
+ENIGMA = "/Game/ASA/Dinos/Chameleon/Chameleon_Character_BP.Chameleon_Character_BP"
+OWL = "/Game/Extinction/Dinos/Owl/Owl_Character_BP.Owl_Character_BP"
+R_OWL = "/Game/Genesis2/Dinos/BiomeVariants/Owl_Character_BP_Eden.Owl_Character_BP_Eden"
 
 NS = uuid.UUID("2f1d0c55-6a1c-4d5e-9c43-6b0b5a7c0a11")
 
@@ -28,6 +33,11 @@ DINO_DARK_GREEN, DINO_DARK_RED, DINO_DARKER_GREY = 27, 20, 35
 DINO_LIGHT_GREEN, DINO_MEDIUM_GREEN, LIGHT_GREEN = 25, 26, 7
 LIGHT_GREY, LIGHT_RED, RED = 8, 12, 1
 LIGHT_ORANGE, LIGHT_YELLOW, DINO_LIGHT_BLUE = 10, 11, 28
+# 色ID (ほかの生物用)
+DINO_LIGHT_ORANGE, DINO_DARK_BLUE, DINO_MEDIUM_BROWN, DINO_DARK_BROWN = 21, 29, 33, 34
+BIGFOOT0, WOLF_FUR, DRAGON_GREEN0, WYVERN_BLUE0, NEAR_BLACK, MUSTARD = 37, 40, 45, 51, 56, 78
+TURQUOISE, CORAL, ORANGE, MINT, LAVENDER, CUSTARD, CREAM = 59, 74, 75, 84, 91, 99, 100
+WHITE, NEAR_WHITE, DINO_DARK_PURPLE, DINO_LIGHT_PURPLE = 18, 55, 31, 30
 
 
 def creature(name, sex, *, wild=None, mutated=None, mat=0, pat=0, colors=None,
@@ -138,6 +148,40 @@ creatures = [
     },
     # --- 別の種類 (通常のギガノトサウルス。TEK ギガとは掛け合わせできない) ---
     creature("ふつうのギガ", "female", blueprint=GIGA, colors=[22, 0, 0, 0, 24, 33]),
+
+    # ===== TEK ティラノサウルス (部位 0〜5 をすべて使う) =====
+    creature("親_ティラノ", "male", blueprint=TEK_REX, wild=[38, 33, 0, 29, 31, 0, 0, 36, 44, 0, 0, 0],
+             mutated=mut({8: 30}), mat=2, pat=16, gen=9,
+             colors=[DINO_DARK_BLUE, LIGHT_GREY, DINO_DARKER_GREY, BIGFOOT0, DRAGON_GREEN0, LIGHT_ORANGE]),
+    creature("親_ティラノメス", "female", blueprint=TEK_REX, wild=[38, 33, 0, 29, 31, 0, 0, 36, 44, 0, 0, 0],
+             colors=[DINO_LIGHT_ORANGE, WOLF_FUR, DINO_MEDIUM_BROWN, LIGHT_GREY, NEAR_BLACK, LIGHT_GREEN]),
+    creature("ティラノの息子", "male", blueprint=TEK_REX, wild=[38, 33, 0, 29, 31, 0, 0, 36, 44, 0, 0, 0],
+             mutated=mut({8: 32}), pat=19, gen=10, father="親_ティラノ", mother="親_ティラノメス",
+             colors=[DINO_DARK_BLUE, WOLF_FUR, DINO_DARKER_GREY, CREAM, DRAGON_GREEN0, LIGHT_GREEN]),
+    creature("ティラノ01", "female", blueprint=TEK_REX, wild=[35, 30, 0, 27, 33, 0, 0, 39, 40, 0, 0, 0],
+             colors=[MUSTARD, DINO_DARK_BROWN, BIGFOOT0, DINO_DARK_BROWN, WYVERN_BLUE0, DINO_LIGHT_PURPLE]),
+    # 別の種類 (通常のティラノ。TEK ティラノとは掛け合わせできない)
+    creature("ふつうのティラノ", "male", blueprint=REX, colors=[33, 34, 0, 0, 21, 100]),
+
+    # ===== エニグマサウルス (部位 0〜5 をすべて使う) =====
+    creature("親_エニグマ", "male", blueprint=ENIGMA, wild=[34, 36, 0, 31, 30, 0, 0, 42, 37, 0, 0, 0],
+             mutated=mut({7: 12}), pat=6, gen=6,
+             colors=[DINO_DARK_GREEN, DINO_LIGHT_ORANGE, TURQUOISE, LAVENDER, CUSTARD, DINO_DARK_RED]),
+    creature("親_エニグマメス", "female", blueprint=ENIGMA, wild=[34, 36, 0, 31, 30, 0, 0, 42, 37, 0, 0, 0],
+             colors=[DINO_DARK_PURPLE, CORAL, MINT, ORANGE, CREAM, DINO_DARK_GREEN]),
+    creature("エニグマ01", "female", blueprint=ENIGMA, wild=[36, 31, 0, 33, 35, 0, 0, 38, 39, 0, 0, 0],
+             colors=[DINO_DARK_GREEN, ORANGE, DINO_LIGHT_ORANGE, MINT, CUSTARD, DINO_DARK_PURPLE]),
+
+    # ===== 雪フクロウ (部位 0・2・4・5 を使う。1・3 は使われていない) =====
+    creature("親_フクロウ", "male", blueprint=OWL, wild=[37, 40, 0, 28, 30, 0, 0, 41, 35, 0, 0, 0],
+             mutated=mut({1: 8}), mat=1, pat=4, gen=4,
+             colors=[LIGHT_GREY, 0, DINO_DARK_BROWN, 0, WHITE, DINO_LIGHT_BLUE]),
+    creature("親_フクロウメス", "female", blueprint=OWL, wild=[37, 40, 0, 28, 30, 0, 0, 41, 35, 0, 0, 0],
+             colors=[NEAR_WHITE, 0, DARK_GREY, 0, LIGHT_GREY, DINO_MEDIUM_BROWN]),
+    creature("フクロウ01", "female", blueprint=OWL, wild=[39, 37, 0, 30, 29, 0, 0, 40, 36, 0, 0, 0],
+             colors=[DINO_LIGHT_BLUE, 0, LIGHT_GREY, 0, NEAR_WHITE, DARK_GREY]),
+    # 別の種類 (R-雪フクロウ。通常の雪フクロウとは掛け合わせできない)
+    creature("アール雪フクロウ", "female", blueprint=R_OWL, colors=[NEAR_BLACK, 0, DINO_DARK_BLUE, 0, DARK_GREY, DINO_DARK_BLUE]),
 ]
 
 library = {

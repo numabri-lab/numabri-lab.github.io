@@ -41,7 +41,8 @@ export function renderColor(app) {
     notice(
       'info',
       `${sp.nameJa} で使われている部位`,
-      h('p', null, sp.colorRegions.map((r) => `部位${r.index}「${r.nameJa}」`).join('、'), ` の${regions.length}か所です。ほかの部位（${[0, 1, 2, 3, 4, 5].filter((i) => !regions.includes(i)).join('・')}）はこの恐竜では使われていないため、表示しません。`),
+      h('p', null, sp.colorRegions.map((r) => `部位${r.index}「${r.nameJa}」`).join('、'), unusedRegionsText(regions)),
+      imageNote(sp),
       h('p', { class: 'small' }, 'ゲーム内では光の当たり方などで見え方が変わるため、色は目安です。'),
     ),
   );
@@ -50,10 +51,10 @@ export function renderColor(app) {
   const owned = ownedColorsByRegion(all, regions);
   const target = {};
   for (const r of regions) {
-    const id = app.settings.color.target[r];
+    const id = app.speciesSettings.color.target[r];
     target[r] = id != null && owned[r].has(id) ? id : null;
   }
-  const finalSex = app.settings.color.finalSex ?? 'any';
+  const finalSex = app.speciesSettings.color.finalSex ?? 'any';
   const subject = currentSubject(app, all);
 
   frag.append(renderOwnedList(app, all, sp));
@@ -64,7 +65,7 @@ export function renderColor(app) {
     h(
       'p',
       { class: 'small muted' },
-      '恐竜の画像：',
+      '生物の画像：',
       h('a', { href: 'https://github.com/arkutils/species-images', rel: 'noopener noreferrer' }, 'arkutils/species-images'),
       '（MIT ライセンス）。色の塗り方は ARK Smart Breeding と同じ方法です。',
     ),
@@ -139,6 +140,18 @@ function colorLine(region, id) {
   return h('div', { class: 'cc-color' }, h('span', { class: 'region' }, `部位${region}`), swatch(id, true), h('span', null, `${c.id} ${c.name}${c.dye ? '（染料）' : ''}`));
 }
 
+/** 使われていない部位の説明 (6か所すべて使う生物では、そう書く) */
+function unusedRegionsText(regions) {
+  const unused = [0, 1, 2, 3, 4, 5].filter((i) => !regions.includes(i));
+  if (!unused.length) return ` の${regions.length}か所すべてを使います。`;
+  return ` の${regions.length}か所です。ほかの部位（${unused.join('・')}）はこの生物では使われていないため、表示しません。`;
+}
+
+/** 生物の画像についての注意書き (エニグマサウルスの「変身中の見た目とは異なります」など) */
+function imageNote(sp) {
+  return sp.imageNote ? h('p', { class: 'image-note' }, sp.imageNote) : null;
+}
+
 const OWNED_PAGE = 24;
 let ownedShown = OWNED_PAGE;
 
@@ -170,6 +183,7 @@ function renderOwnedList(app, all, sp) {
     1,
     '手持ちの色',
     h('p', { class: 'section-help' }, '各個体の、部位ごとの色ID・色の名前・色見本です。左の画像はその配色のイメージです。'),
+    imageNote(sp),
     breedable.length ? h('div', { class: 'creature-cards' }, breedable.slice(0, ownedShown).map((c) => card(c, false))) : h('p', null, '交配できる個体がいません。'),
     breedable.length > ownedShown
       ? h(
@@ -219,7 +233,7 @@ function renderTargetPicker(app, sp, owned, target, finalSex, subject) {
 
   const setTarget = (region, id) => {
     target[region] = id;
-    app.updateSettings((s) => {
+    app.updateSettings((_, s) => {
       if (id == null) delete s.color.target[region];
       else s.color.target[region] = id;
     });
@@ -228,7 +242,7 @@ function renderTargetPicker(app, sp, owned, target, finalSex, subject) {
     const rm = document.getElementById('color-roadmap');
     if (rm) {
       const all = app.creatures().filter((c) => !c.placeholder);
-      const fresh = renderRoadmapArea(app, all, sp, sp.colorRegions.map((r) => r.index), target, app.settings.color.finalSex ?? 'any', currentSubject(app, all));
+      const fresh = renderRoadmapArea(app, all, sp, sp.colorRegions.map((r) => r.index), target, app.speciesSettings.color.finalSex ?? 'any', currentSubject(app, all));
       rm.replaceWith(fresh);
     }
   };
@@ -286,7 +300,7 @@ function renderTargetPicker(app, sp, owned, target, finalSex, subject) {
             name: 'final-sex',
             checked: finalSex === v,
             onchange: () => {
-              app.updateSettings((s) => {
+              app.updateSettings((_, s) => {
                 s.color.finalSex = v;
               });
               app.render();
@@ -312,7 +326,7 @@ function renderTargetPicker(app, sp, owned, target, finalSex, subject) {
         type: 'button',
         class: 'button button-secondary button-small',
         onclick: () => {
-          app.updateSettings((s) => {
+          app.updateSettings((_, s) => {
             s.color.target = {};
           });
           app.render();
@@ -323,6 +337,7 @@ function renderTargetPicker(app, sp, owned, target, finalSex, subject) {
         { class: 'preview-box' },
         h('div', { class: 'small muted' }, 'プレビュー'),
         previewCanvas,
+        imageNote(sp),
         previewColors,
         h('p', { class: 'preview-note' }, 'ゲーム内では光の当たり方などで見え方が変わるため、色は目安です。'),
       ),
@@ -424,14 +439,14 @@ const byNameCmp = (a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true }
 const sexName = (sex) => (sex === 'male' ? 'オス' : sex === 'female' ? 'メス' : '性別不明');
 
 function currentSubject(app, all) {
-  const g = app.settings.color.subjectGuid;
+  const g = app.speciesSettings.color.subjectGuid;
   if (!g) return null;
   return all.find((c) => c.guid === g && isBreedable(c)) ?? null;
 }
 
 /** 守りたいステータス (保存がなければ、変異が入っているステータス) */
 function protectedStatsFor(app, subject, sp) {
-  const saved = app.settings.color.protect?.[subject.guid];
+  const saved = app.speciesSettings.color.protect?.[subject.guid];
   if (Array.isArray(saved)) return sp.mutableStats.filter((s) => saved.includes(s));
   return sp.mutableStats.filter((s) => mutatedLevel(subject, s) > 0);
 }
@@ -444,10 +459,10 @@ function refreshRoadmap(app, sp) {
   const owned = ownedColorsByRegion(all, regions);
   const target = {};
   for (const r of regions) {
-    const id = app.settings.color.target[r];
+    const id = app.speciesSettings.color.target[r];
     target[r] = id != null && owned[r].has(id) ? id : null;
   }
-  rm.replaceWith(renderRoadmapArea(app, all, sp, regions, target, app.settings.color.finalSex ?? 'any', currentSubject(app, all)));
+  rm.replaceWith(renderRoadmapArea(app, all, sp, regions, target, app.speciesSettings.color.finalSex ?? 'any', currentSubject(app, all)));
 }
 
 function renderSubjectPicker(app, all, sp, subject) {
@@ -461,7 +476,7 @@ function renderSubjectPicker(app, all, sp, subject) {
     {
       id: 'subject-select',
       onchange: (e) => {
-        app.updateSettings((s) => {
+        app.updateSettings((_, s) => {
           s.color.subjectGuid = e.target.value || null;
         });
         app.render();
@@ -492,6 +507,7 @@ function renderSubjectPicker(app, all, sp, subject) {
           h('div', { class: 'cc-name' }, creatureName(subject)),
           h('div', { class: 'small' }, sexLabel(subject.sex), ` ・カウンター合計 ${formatInt(total)}${total < 0 ? '（OF済み）' : ''}`),
           Array.isArray(subject.colors) ? h('div', { class: 'cc-colors' }, sp.colorRegions.map((r) => colorLine(r.index, subject.colors[r.index]))) : null,
+          imageNote(sp),
         ),
       ),
     );
@@ -515,7 +531,7 @@ function renderSubjectPicker(app, all, sp, subject) {
                 onchange: (e) => {
                   const now = protectedStatsFor(app, subject, sp).filter((x) => x !== st);
                   if (e.target.checked) now.push(st);
-                  app.updateSettings((s) => {
+                  app.updateSettings((_, s) => {
                     s.color.protect[subject.guid] = sp.mutableStats.filter((x) => now.includes(x));
                   });
                   refreshRoadmap(app, sp);
@@ -533,7 +549,7 @@ function renderSubjectPicker(app, all, sp, subject) {
 }
 
 function finishSexPicker(app, subject) {
-  const v = app.settings.color.subjectSex ?? 'same';
+  const v = app.speciesSettings.color.subjectSex ?? 'same';
   return h(
     'div',
     { class: 'region-picker' },
@@ -553,7 +569,7 @@ function finishSexPicker(app, subject) {
             name: 'subject-sex',
             checked: v === val,
             onchange: () => {
-              app.updateSettings((s) => {
+              app.updateSettings((_, s) => {
                 s.color.subjectSex = val;
               });
               app.render();
@@ -595,7 +611,7 @@ function keepText(s2) {
 
 function renderFinishing(app, all, sp, regions, target, subject) {
   const prot = protectedStatsFor(app, subject, sp);
-  const sameSex = (app.settings.color.subjectSex ?? 'same') === 'same';
+  const sameSex = (app.speciesSettings.color.subjectSex ?? 'same') === 'same';
   const plan = planFinishing({ creatures: all, regions, target, subject, protectedStats: prot, sameSex, stats: sp.mutableStats });
   const wrap = (...children) => {
     const s = section(4, '完成個体の色付けロードマップ', ...children);

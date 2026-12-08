@@ -69,7 +69,7 @@ export function renderMutation(app) {
   }
 
   // ① ステータスを選ぶ
-  const stat = sp.mutableStats.includes(app.settings.mutation.stat) ? app.settings.mutation.stat : null;
+  const stat = sp.mutableStats.includes(app.speciesSettings.mutation.stat) ? app.speciesSettings.mutation.stat : null;
   frag.append(
     section(
       1,
@@ -88,7 +88,7 @@ export function renderMutation(app) {
               value: String(s),
               checked: stat === s,
               onchange: () => {
-                app.updateSettings((st) => {
+                app.updateSettings((_, st) => {
                   st.mutation.stat = s;
                 });
                 app.render();
@@ -111,7 +111,7 @@ export function renderMutation(app) {
     species: sp,
     stat,
     marker: app.settings.parentMarker,
-    calcMaleGuid: app.settings.mutation.calcMale?.[stat] ?? null,
+    calcMaleGuid: app.speciesSettings.mutation.calcMale?.[stat] ?? null,
   });
 
   frag.append(renderParents(app, a, stat));
@@ -233,7 +233,7 @@ function parentCard(app, a, row, stat) {
             type: 'button',
             class: 'button button-secondary button-small',
             onclick: () => {
-              app.updateSettings((s) => {
+              app.updateSettings((_, s) => {
                 s.mutation.calcMale[stat] = row.c.guid;
               });
               app.render();
@@ -407,7 +407,7 @@ function renderReadiness(a, stat) {
 // ---------- ④ メスの頭数と確率 ----------
 
 function renderOdds(app, a, stat) {
-  const saved = app.settings.mutation.femaleCount;
+  const saved = app.speciesSettings.mutation.femaleCount;
   const input = h('input', {
     type: 'number',
     id: 'female-count',
@@ -422,7 +422,7 @@ function renderOdds(app, a, stat) {
       const raw = e.target.value.trim();
       const n = raw === '' ? null : Number(raw);
       const valid = n != null && Number.isInteger(n) && n >= 1 && n <= 9999;
-      app.updateSettings((s) => {
+      app.updateSettings((_, s) => {
         s.mutation.femaleCount = valid ? n : null;
       });
       const box = document.getElementById('odds-result');
@@ -452,7 +452,7 @@ function pctDiff(now, base) {
 function oddsResult(app, a, stat, invalid) {
   const wrap = (...children) => h('div', { id: 'odds-result', 'aria-live': 'polite' }, ...children);
   const m = a.calcMale;
-  const n = app.settings.mutation.femaleCount;
+  const n = app.speciesSettings.mutation.femaleCount;
   if (invalid) return wrap(notice('warn', null, h('p', null, 'クリーンなメスの頭数は、1以上の整数で入力してください。')));
   if (n == null) return wrap(notice('info', null, h('p', { class: 'strong-line' }, 'クリーンなメスの頭数を入力してください')));
   if (!m) return wrap(h('p', null, a.calcReason === 'choose' ? '② で「このオスで計算する」を押すと、確率を計算します。' : '目印の付いたオスを ASB に登録すると、確率を計算します。'));
@@ -773,7 +773,7 @@ function renderOverflow(app, a, creatures) {
   }
 
   // 計算機
-  const s = app.settings.mutation;
+  const s = app.speciesSettings.mutation;
   const result = h('div', { id: 'of-result', 'aria-live': 'polite' });
   const fill = () => {
     result.replaceChildren(...ofResult(s.ofMaleCounter, s.ofFemaleCounter, days, multText));
@@ -791,7 +791,7 @@ function renderOverflow(app, a, creatures) {
       oninput: (e) => {
         const raw = e.target.value.trim();
         const n = raw === '' ? null : Number(raw);
-        app.updateSettings((st) => {
+        app.updateSettings((_, st) => {
           st.mutation[key] = n != null && Number.isInteger(n) && n >= 0 ? n : null;
         });
         fill();
@@ -820,7 +820,7 @@ function renderOverflow(app, a, creatures) {
               type: 'button',
               class: 'button button-secondary button-small',
               onclick: () => {
-                app.updateSettings((st) => {
+                app.updateSettings((_, st) => {
                   st.mutation.ofMaleCounter = gm ? counterTotal(gm) : 0;
                   st.mutation.ofFemaleCounter = gf ? counterTotal(gf) : 0;
                 });

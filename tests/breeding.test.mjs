@@ -25,6 +25,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const lib = parseLibraryText(readFileSync(path.join(here, '../sample/sample-library.json'), 'utf8'));
 const tek = findSpecies('/Game/PrimalEarth/Dinos/Giganotosaurus/BionicGigant_Character_BP.BionicGigant_Character_BP');
 const byName = (name) => lib.creatures.find((c) => c.name === name);
+// アプリと同じく、TEK ギガの個体だけで計算する (サンプルにはほかの生物もいる)
+const tekCreatures = lib.creatures.filter((c) => c.speciesId === 'tek-giganotosaurus');
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
 test('目印の判定 (全角・半角の違いは気にしない)', () => {
@@ -37,7 +39,7 @@ test('目印の判定 (全角・半角の違いは気にしない)', () => {
 });
 
 test('目印の付いた親を見つけ、バッジを付ける', () => {
-  const a = analyzeParents({ creatures: lib.creatures, species: tek, stat: 0, marker: '親_', calcMaleGuid: null });
+  const a = analyzeParents({ creatures: tekCreatures, species: tek, stat: 0, marker: '親_', calcMaleGuid: null });
   assert.deepEqual(a.males.map((r) => r.c.name), ['親_ツミアゲ', '親_ツミアゲ2']);
   assert.deepEqual(a.females.map((r) => r.c.name).sort(), ['親_メス03', '親_メス代表', '親_メス代表2'].sort());
   const [m1, m2] = a.males;
@@ -76,7 +78,7 @@ test('同じ値のオスには、両方にバッジを付ける', () => {
 });
 
 test('オスが1体だけなら、そのオスで計算する', () => {
-  const list = lib.creatures.filter((c) => c.name !== '親_ツミアゲ2');
+  const list = tekCreatures.filter((c) => c.name !== '親_ツミアゲ2');
   const a = analyzeParents({ creatures: list, species: tek, stat: 0, marker: '親_' });
   assert.equal(a.calcMale.c.name, '親_ツミアゲ');
   assert.equal(a.calcReason, 'only');
@@ -86,7 +88,7 @@ test('オスが1体だけなら、そのオスで計算する', () => {
 
 test('準備状況: 個体値のずれとメスのカウンター', () => {
   const m2 = byName('親_ツミアゲ2');
-  const a = analyzeParents({ creatures: lib.creatures, species: tek, stat: 0, marker: '親_', calcMaleGuid: m2.guid });
+  const a = analyzeParents({ creatures: tekCreatures, species: tek, stat: 0, marker: '親_', calcMaleGuid: m2.guid });
   assert.equal(a.calcMale.c.name, '親_ツミアゲ2');
   assert.equal(a.readiness.wildOk, false); // 体力の野生 42 と 40
   assert.equal(a.readiness.ready, false);
@@ -113,7 +115,7 @@ test('交配に使えない個体に目印が付いていても、計算には�
 });
 
 test('近接攻撃力を選ぶと、近接攻撃力に変異が出た子を見分ける', () => {
-  const a = analyzeParents({ creatures: lib.creatures, species: tek, stat: 8, marker: '親_' });
+  const a = analyzeParents({ creatures: tekCreatures, species: tek, stat: 8, marker: '親_' });
   assert.deepEqual(a.children.filter((r) => r.mutated).map((r) => r.c.name), ['ツミアゲの娘2']);
 });
 
@@ -183,7 +185,7 @@ test('完成個体の色付けロードマップ', async () => {
   const subject = byName('親_ツミアゲ');
   const regions = [0, 2, 4];
   // 3部位とも持っていない色 → 土台 (メス) を作ってから仕上げ
-  const p = planFinishing({ creatures: lib.creatures, regions, target: { 0: 1, 2: 12, 4: 36 }, subject, protectedStats: [0], sameSex: true, stats: tek.mutableStats });
+  const p = planFinishing({ creatures: tekCreatures, regions, target: { 0: 1, 2: 12, 4: 36 }, subject, protectedStats: [0], sameSex: true, stats: tek.mutableStats });
   assert.equal(p.status, 'ok');
   assert.equal(p.baseSex, 'female');
   assert.equal(p.stage1.status, 'ok');
@@ -199,7 +201,7 @@ test('完成個体の色付けロードマップ', async () => {
   near(p.stage2.pTotal, 0.125 * 0.55 * 0.5);
 
   // 手持ちの土台がいる場合は、野生の個体値が近い順に候補を出す
-  const q = planFinishing({ creatures: lib.creatures, regions, target: { 2: 12 }, subject, protectedStats: [], sameSex: false, stats: tek.mutableStats });
+  const q = planFinishing({ creatures: tekCreatures, regions, target: { 2: 12 }, subject, protectedStats: [], sameSex: false, stats: tek.mutableStats });
   assert.equal(q.stage1.status, 'owned');
   assert.ok(q.candidates.length >= 2);
   assert.equal(q.candidates[0].distance, 0);
@@ -207,8 +209,8 @@ test('完成個体の色付けロードマップ', async () => {
   near(q.stage2.pTotal, 0.5); // 色50% × 守るステータスなし × 性別どちらでも
 
   // すでに目標の配色
-  assert.equal(planFinishing({ creatures: lib.creatures, regions, target: { 0: 14 }, subject, protectedStats: [], sameSex: true, stats: tek.mutableStats }).status, 'already');
-  assert.equal(planFinishing({ creatures: lib.creatures, regions, target: {}, subject, protectedStats: [], sameSex: true, stats: tek.mutableStats }).status, 'no-target');
+  assert.equal(planFinishing({ creatures: tekCreatures, regions, target: { 0: 14 }, subject, protectedStats: [], sameSex: true, stats: tek.mutableStats }).status, 'already');
+  assert.equal(planFinishing({ creatures: tekCreatures, regions, target: {}, subject, protectedStats: [], sameSex: true, stats: tek.mutableStats }).status, 'no-target');
 
   // 色を付けたい個体しか持っていない色は、土台に持たせず50%として計算する
   const mk = (name, sex, colors, wild) => ({ guid: name, name, sex, status: 'available', neutered: false, placeholder: false, colors, levelsWild: wild, mutMat: 0, mutPat: 0 });
@@ -227,7 +229,7 @@ test('完成個体の色付けロードマップ', async () => {
   assert.equal(rankBases(S, [G, F], [0])[0].creature.name, 'F');
 
   // 手持ちの土台が守りたいステータスで同じ値を持っていれば、そのステータスは確定 (55%をかけない)
-  const t = planFinishing({ creatures: lib.creatures, regions, target: { 2: 12 }, subject, protectedStats: [0], sameSex: true, stats: tek.mutableStats });
+  const t = planFinishing({ creatures: tekCreatures, regions, target: { 2: 12 }, subject, protectedStats: [0], sameSex: true, stats: tek.mutableStats });
   assert.equal(t.candidates[0].creature.name, 'ツミアゲの娘'); // 体力の変異レベルも同じ24
   assert.deepEqual(t.stage2.keep, [{ stat: 0, certain: true }]);
   assert.equal(t.stage2.pKeep, 1);

@@ -23,6 +23,8 @@ import { regionOpacity } from '../js/colorize.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sampleText = readFileSync(path.join(here, '../sample/sample-library.json'), 'utf8');
 const tek = findSpecies('/Game/PrimalEarth/Dinos/Giganotosaurus/BionicGigant_Character_BP.BionicGigant_Character_BP');
+// アプリと同じく、TEK ギガの個体だけを使う (サンプルにはほかの生物もいる)
+const tekOnly = (lib) => lib.creatures.filter((c) => c.speciesId === 'tek-giganotosaurus');
 
 test('32bit の足し算はゲームと同じく反転する', () => {
   assert.equal(addInt32(2147483647, 1), INT32_MIN);
@@ -52,7 +54,7 @@ test('サンプルのライブラリを読み取れる', () => {
   assert.equal(lib.game, 'ASA');
   assert.equal(lib.formatVersion, '1.13');
   assert.equal(lib.speciesCounts['tek-giganotosaurus'], 18);
-  assert.equal(lib.creatures.length, 19); // TEK ギガ18体＋仮の個体1体
+  assert.equal(lib.creatures.filter((c) => c.speciesId === 'tek-giganotosaurus').length, 19); // TEK ギガ18体＋仮の個体1体
   const over = lib.creatures.find((c) => c.name === 'オーバー');
   assert.equal(over.mutPat, -2147483620);
   assert.equal(over.sex, 'male');
@@ -101,7 +103,7 @@ test('OF までの世代数', () => {
 
 test('色の選択肢は交配できる個体が持つ色だけ', () => {
   const lib = parseLibraryText(sampleText);
-  const owned = ownedColorsByRegion(lib.creatures, [0, 2, 4]);
+  const owned = ownedColorsByRegion(tekOnly(lib), [0, 2, 4]);
   // シボウ (死亡) だけが部位0に持つ色 25 は出てこない
   assert.ok(!owned[0].has(25));
   // キョセイ (去勢) だけが部位2に持つ色 25 も出てこない
@@ -112,22 +114,22 @@ test('色の選択肢は交配できる個体が持つ色だけ', () => {
 test('カラーのロードマップ', () => {
   const lib = parseLibraryText(sampleText);
   // ゼロ♂ は 部位0=1(Red) 部位2=12(Light Red)、メス01 は 部位4=36(Albino)
-  const plan = planColors({ creatures: lib.creatures, regions: [0, 2, 4], target: { 0: 1, 2: 12, 4: 36 }, finalSex: 'any' });
+  const plan = planColors({ creatures: tekOnly(lib), regions: [0, 2, 4], target: { 0: 1, 2: 12, 4: 36 }, finalSex: 'any' });
   assert.equal(plan.status, 'ok');
   const last = plan.steps.at(-1);
   assert.ok(last.isFinal);
   assert.ok(last.pTotal > 0 && last.pTotal <= 1);
   // すでに持っている組み合わせ
-  const have = planColors({ creatures: lib.creatures, regions: [0, 2, 4], target: { 0: 14, 2: 12, 4: 36 }, finalSex: 'any' });
+  const have = planColors({ creatures: tekOnly(lib), regions: [0, 2, 4], target: { 0: 14, 2: 12, 4: 36 }, finalSex: 'any' });
   assert.equal(have.status, 'owned');
   assert.equal(have.owned[0].name, 'メス01');
   // オスが欲しい場合は掛け合わせが必要
-  const male = planColors({ creatures: lib.creatures, regions: [0, 2, 4], target: { 0: 14, 2: 12, 4: 36 }, finalSex: 'male' });
+  const male = planColors({ creatures: tekOnly(lib), regions: [0, 2, 4], target: { 0: 14, 2: 12, 4: 36 }, finalSex: 'male' });
   assert.equal(male.status, 'ok');
   // 指定なしだけ
-  assert.equal(planColors({ creatures: lib.creatures, regions: [0, 2, 4], target: {}, finalSex: 'any' }).status, 'no-target');
+  assert.equal(planColors({ creatures: tekOnly(lib), regions: [0, 2, 4], target: {}, finalSex: 'any' }).status, 'no-target');
   // 持っていない色
-  assert.equal(planColors({ creatures: lib.creatures, regions: [0, 2, 4], target: { 0: 99 }, finalSex: 'any' }).status, 'impossible');
+  assert.equal(planColors({ creatures: tekOnly(lib), regions: [0, 2, 4], target: { 0: 99 }, finalSex: 'any' }).status, 'impossible');
 });
 
 test('ロードマップの確率は遺伝のルールどおり', () => {

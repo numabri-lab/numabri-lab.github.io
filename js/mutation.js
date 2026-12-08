@@ -86,7 +86,7 @@ export function averageTries(p) {
 /**
  * 1個の卵で「目的ステータスに新しい変異が乗り、しかも今までの変異も受け継いだ子」が生まれる確率。
  * @param {object} o
- * @param {number} o.statCount 変異が入りうるステータスの数 (TEK ギガは6)
+ * @param {number} o.statCount 変異が入りうるステータスの数 (生物ごとの mutableStats の数。今の4種はどれも6)
  * @param {number} o.fatherMut 父の目的ステータスの変異レベル
  * @param {number} o.motherMut 母の目的ステータスの変異レベル
  * @param {number} o.fatherStrength 父の目的ステータスの強さ (野生＋変異レベル)

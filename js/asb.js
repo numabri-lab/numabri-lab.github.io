@@ -26,7 +26,7 @@
 
 import { toInt32 } from './int32.js';
 import { STAT_COUNT } from './stats.js';
-import { findSpecies, blueprintDisplayName } from './species/index.js';
+import { findSpecies, blueprintDisplayName, SPECIES_LIST } from './species/index.js';
 
 const STATUS = ['available', 'dead', 'unavailable', 'obelisk', 'cryopod'];
 export const STATUS_LABELS = {
@@ -177,6 +177,8 @@ export function parseLibraryText(text, fileName = '') {
     serverMultipliers,
     totalCreatures: all.filter((c) => !c.placeholder).length,
     speciesCounts: Object.fromEntries(speciesCounts),
+    // 読み込んだ時点で対応していた生物 (アプリの更新で生物が増えたかを見分けるため)
+    supportedSpecies: SPECIES_LIST.map((sp) => sp.id),
     creatures,
     warnings,
   };

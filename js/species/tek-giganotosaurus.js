@@ -1,6 +1,6 @@
 // TEK ギガノトサウルスの情報。
 // 新しい生物を追加するときは、このファイルをまねて1ファイル作り、
-// js/species/index.js の一覧に加えてください。
+// js/species/index.js の一覧に加えてください (手順は docs/adding-species.md)。
 export default {
   id: 'tek-giganotosaurus',
   nameJa: 'TEK ギガノトサウルス',
@@ -13,6 +13,8 @@ export default {
   blueprints: [
     '/Game/PrimalEarth/Dinos/Giganotosaurus/BionicGigant_Character_BP.BionicGigant_Character_BP',
   ],
+  // 画面に「別の種類として扱うもの」として出す名前
+  separateFrom: ['通常のギガノトサウルス'],
 
   // 野生レベル・変異が入るステータス (ASA)。
   // 0 体力 / 1 スタミナ / 3 酸素量 / 4 食料 / 7 重量 / 8 近接攻撃力
@@ -36,6 +38,8 @@ export default {
     base: 'img/species/tek-giganotosaurus.png',
     mask: 'img/species/tek-giganotosaurus_m.png',
   },
+  // 色のプレビューの下に出す注意書き (なければ null)
+  imageNote: null,
 
   // 繁殖にかかる時間 (サーバー倍率 1 倍のとき、秒)。出典: ASB の ASA 用データ
   breeding: {

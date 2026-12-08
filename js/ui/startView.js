@@ -2,7 +2,7 @@
 import { h, section, notice } from './dom.js';
 import * as fileAccess from '../fileAccess.js';
 import { NOT_SUPPORTED_TEXT, permissionHint, renderRegisteredBox } from './fileUi.js';
-import { blueprintDisplayName, getSpeciesById } from '../species/index.js';
+import { blueprintDisplayName, SPECIES_LIST } from '../species/index.js';
 
 export function renderStart(app) {
   const frag = document.createDocumentFragment();
@@ -12,7 +12,7 @@ export function renderStart(app) {
     h(
       'p',
       { class: 'page-lead' },
-      'ARK: Survival Ascended（ASA）のブリーディングを手伝うツールです。ARK Smart Breeding（ASB）に登録した恐竜の情報を読み込んで、「次に何をすればいいか」を案内します。',
+      'ARK: Survival Ascended（ASA）のブリーディングを手伝うツールです。ARK Smart Breeding（ASB）に登録した生物の情報を読み込んで、「次に何をすればいいか」を案内します。',
     ),
   );
 
@@ -37,7 +37,7 @@ export function renderStart(app) {
         'div',
         { class: 'card feature-card' },
         h('h3', null, 'カラー厳選'),
-        h('p', null, '手持ちの恐竜が持っている色から目標の配色を選ぶと、画像で配色を確かめられます。変異を積み上げた完成個体に色を付けるまでの道のり（色の土台作り → 仕上げの交配）も計算します。'),
+        h('p', null, '手持ちの生物が持っている色から目標の配色を選ぶと、画像で配色を確かめられます。変異を積み上げた完成個体に色を付けるまでの道のり（色の土台作り → 仕上げの交配）も計算します。'),
         app.lib ? h('a', { class: 'button', href: '#color' }, 'カラー厳選へ') : null,
       ),
     ),
@@ -54,7 +54,7 @@ export function renderStart(app) {
     section(
       app.lib ? null : 2,
       'ASB のファイルの探し方',
-      h('p', null, 'ASB は、登録した恐竜の情報を「ライブラリファイル」（拡張子 ', h('strong', null, '.asb'), '）に保存しています。次の手順で見つけられます。'),
+      h('p', null, 'ASB は、登録した生物の情報を「ライブラリファイル」（拡張子 ', h('strong', null, '.asb'), '）に保存しています。次の手順で見つけられます。'),
       h(
         'ol',
         { class: 'howto-steps' },
@@ -73,7 +73,7 @@ export function renderStart(app) {
           null,
           h('li', null, '名前に「backup」や日付が付いたファイルは、ASB が自動で作った古い控えです。最新のものを選んでください。'),
           h('li', null, '拡張子（.asb）が表示されない場合は、エクスプローラーの「表示」から「ファイル名拡張子」をオンにすると見えるようになります。'),
-          h('li', null, 'ASB で恐竜を追加・変更したら、ASB で保存（', h('span', { class: 'kbd' }, 'Ctrl'), '＋', h('span', { class: 'kbd' }, 'S'), '）してください。自動読み込みがオンなら、このアプリの画面に戻ったときに自動で読み直します。すぐ反映したいときは、画面右上の「再読み込み」を押してください。'),
+          h('li', null, 'ASB で生物を追加・変更したら、ASB で保存（', h('span', { class: 'kbd' }, 'Ctrl'), '＋', h('span', { class: 'kbd' }, 'S'), '）してください。自動読み込みがオンなら、このアプリの画面に戻ったときに自動で読み直します。すぐ反映したいときは、画面右上の「再読み込み」を押してください。'),
           h('li', null, 'OneDrive の「空き容量を増やす」でファイルがクラウドだけにあると、読み込みに時間がかかることがあります。エクスプローラーでファイルを右クリックし、「このデバイス上に常に保持する」を選んでおくと確実です。'),
           h('li', null, 'スマートフォンでも、ファイルを端末に保存しておけば読み込めます。'),
         ),
@@ -186,17 +186,24 @@ function renderSummary(app) {
   const lib = app.lib;
   const sp = app.species;
   const creatures = app.creatures().filter((c) => !c.placeholder);
-  const males = creatures.filter((c) => c.sex === 'male').length;
-  const females = creatures.filter((c) => c.sex === 'female').length;
   const others = Object.entries(lib.speciesCounts)
     .filter(([k]) => k.startsWith('other:'))
     .reduce((s, [, v]) => s + v, 0);
-  const supported = Object.entries(lib.speciesCounts).filter(([k]) => !k.startsWith('other:'));
+  // 対応している生物ごとのオス・メスの数 (仮の個体は数えない)
+  const perSpecies = SPECIES_LIST.map((x) => {
+    const list = lib.creatures.filter((c) => c.speciesId === x.id && !c.placeholder);
+    return {
+      sp: x,
+      n: lib.speciesCounts[x.id] ?? 0,
+      males: list.filter((c) => c.sex === 'male').length,
+      females: list.filter((c) => c.sex === 'female').length,
+    };
+  });
 
   const children = [];
   for (const w of lib.warnings ?? []) children.push(notice('warn', null, h('p', null, w)));
   if (lib.isSample) {
-    children.push(notice('info', null, h('p', null, 'いま表示しているのは、動作確認用の架空のデータです。実際の恐竜を見るには、ASB のファイルを読み込んでください。')));
+    children.push(notice('info', null, h('p', null, 'いま表示しているのは、動作確認用の架空のデータです。実際の生物を見るには、ASB のファイルを読み込んでください。')));
   }
 
   children.push(
@@ -205,12 +212,16 @@ function renderSummary(app) {
       { class: 'kv' },
       h('dt', null, 'ファイル'),
       h('dd', null, lib.fileName || '（名前なし）'),
-      h('dt', null, '登録されている恐竜'),
+      h('dt', null, '登録されている生物'),
       h('dd', null, `${lib.totalCreatures}体`),
-      ...supported.map(([id, n]) => [h('dt', null, getSpeciesById(id)?.nameJa ?? id), h('dd', null, `${n}体（オス ${id === sp.id ? males : '-'}・メス ${id === sp.id ? females : '-'}）`)]),
-      h('dt', null, 'そのほかの恐竜'),
+      ...perSpecies.map(({ sp: x, n, males, females }) => [
+        h('dt', null, x.nameJa, x.id === sp.id ? h('span', { class: 'badge badge-ok', style: { marginLeft: '6px' } }, '表示中') : null),
+        h('dd', null, n ? `${n}体（オス ${males}・メス ${females}）` : 'なし'),
+      ]),
+      h('dt', null, 'そのほかの生物'),
       h('dd', null, others ? `${others}体（このアプリではまだ扱えません）` : 'なし'),
     ),
+    h('p', { class: 'small muted' }, '生物は、画面上部の「生物」の行のボタンで切り替えられます。生物ごとに分けて表示・計算し、別の生物の個体は混ぜません。'),
   );
 
   if (others) {
@@ -219,12 +230,18 @@ function renderSummary(app) {
       .map(([k, v]) => `${k.slice(6)}（${v}）`)
       .slice(0, 8)
       .join('、');
-    children.push(h('p', { class: 'muted small' }, `そのほかの恐竜の例：${names}。今は ${sp.nameJa} だけに対応しています（TEK 種と通常種は別の種類として扱います）。`));
+    children.push(
+      h(
+        'p',
+        { class: 'muted small' },
+        `そのほかの生物の例：${names}。今は ${SPECIES_LIST.map((x) => x.nameJa).join('・')} に対応しています（TEK 種と通常種、通常種と R 種などは、掛け合わせできない別の種類として扱います）。`,
+      ),
+    );
   }
 
   if (creatures.length) {
     children.push(
-      h('p', { class: 'mt' }, '次は、使いたい機能を選んでください。'),
+      h('p', { class: 'mt' }, `次は、使いたい機能を選んでください（いまは ${sp.nameJa} を表示しています）。`),
       h(
         'div',
         { class: 'button-row' },
@@ -233,7 +250,24 @@ function renderSummary(app) {
       ),
     );
   } else {
-    children.push(notice('warn', null, h('p', null, `このファイルには ${sp.nameJa} が登録されていません。ASB で ${sp.nameJa} を登録して保存してから、もう一度読み込んでください。`)));
+    const found = perSpecies.filter((x) => x.n > 0);
+    children.push(
+      notice(
+        'warn',
+        null,
+        h('p', null, `このファイルには ${sp.nameJa} が登録されていません。`),
+        found.length
+          ? [
+              h('p', null, 'このファイルにいる生物に切り替えてください（画面上部の「生物」の行からも切り替えられます）。'),
+              h(
+                'div',
+                { class: 'button-row' },
+                found.map((x) => h('button', { type: 'button', class: 'button', onclick: () => app.setSpecies(x.sp.id) }, `${x.sp.nameJa}（${x.n}体）に切り替える`)),
+              ),
+            ]
+          : h('p', null, `ASB で ${sp.nameJa} を登録して保存してから、もう一度読み込んでください。`),
+      ),
+    );
   }
 
   return section(null, '読み込んだ内容', ...children);
