@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 外部への通信を禁止する設定。読み込んだファイルはこのページの外に送られません。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>ARK ヌマート ブリーディング（ヌマブリ）</title>
+  <meta name="description" content="ARK: Survival Ascended のブリーディング支援ツール。ARK Smart Breeding のライブラリファイルを読み込んで、変異の積み上げとカラー厳選の手順を案内します。">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/icon-192.png">
+  <meta name="theme-color" content="#0c1417">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <div class="brand">
+      <img class="brand-icon" src="img/icon.svg" alt="" width="44" height="44">
+      <div>
+        <p class="brand-title">ARK ヌマート ブリーディング</p>
+        <p class="brand-tagline">ヌマブリ ─ ARK の沼にどっぷりハマるための道具</p>
+      </div>
+    </div>
+    <div id="library-status" class="library-status" aria-live="polite"></div>
+  </header>
+
+  <nav class="tabs" aria-label="機能の切り替え">
+    <a href="#start" data-tab="start">はじめに</a>
+    <a href="#mutation" data-tab="mutation">変異ブリーディング</a>
+    <a href="#color" data-tab="color">カラー厳選</a>
+    <a href="#glossary" data-tab="glossary">用語集</a>
+    <a href="#settings" data-tab="settings">設定</a>
+    <a href="#about" data-tab="about">このアプリについて</a>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <noscript>
+      <p class="notice notice-warn">このアプリを使うには、ブラウザの JavaScript を有効にしてください。</p>
+    </noscript>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="site-footer">
+    <p>ARK ヌマート ブリーディングは個人が作った非公式のツールです。Studio Wildcard および ARK Smart Breeding の開発者とは関係ありません。</p>
+    <p>恐竜の画像: <a href="https://github.com/arkutils/species-images" rel="noopener noreferrer">arkutils/species-images</a>（MIT ライセンス）／色のデータ: <a href="https://github.com/cadon/ARKStatsExtractor" rel="noopener noreferrer">ARK Smart Breeding</a>（MIT ライセンス）</p>
+  </footer>
+</body>
+</html>

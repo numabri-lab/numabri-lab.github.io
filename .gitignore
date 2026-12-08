@@ -1,0 +1,16 @@
+# ASB のライブラリファイル（仲間の個体情報を含むため、絶対にリポジトリに入れない）
+*.asb
+*.asb.tmp
+*.asb.bak
+*_backup*
+*_Backup*
+# 実物のファイルを一時的に置く場所（使う場合）
+private/
+real-data/
+
+# 開発用
+node_modules/
+test-results/
+screenshots/
+.DS_Store
+Thumbs.db
